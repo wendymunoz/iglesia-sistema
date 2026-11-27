@@ -130,13 +130,13 @@
       </a>
       {% endif %}
 
-      {% if "admin" in session_user.roles or "maestro" in session_user.roles or "encargado_devocional" in session_user.roles %}
       <div class="sidebar-section">Escuela</div>
-      <a href="/escuela" class="nav-link">
-        <span class="icon">🎓</span> Salones
-      </a>
       <a href="/mis-notas" class="nav-link">
         <span class="icon">📝</span> Mis Notas
+      </a>
+      {% if "admin" in session_user.roles or "maestro" in session_user.roles or "encargado_devocional" in session_user.roles %}
+      <a href="/escuela" class="nav-link">
+        <span class="icon">🎓</span> Salones
       </a>
       {% if "admin" in session_user.roles or "maestro" in session_user.roles %}
       <a href="/escuela/pendientes-matricula" class="nav-link">

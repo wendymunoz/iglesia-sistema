@@ -797,12 +797,17 @@ async def matricula_detalle(request: Request, matricula_id: int, db: Session = D
 async def matricula_abono(
     request: Request, matricula_id: int,
     monto: float = Form(...), metodo: str = Form("efectivo"), notas: str = Form(""),
+    fecha: str = Form(""),
     db: Session = Depends(get_db),
 ):
     u, redir = require_roles(request, "maestro")
     if redir:
         return redir
-    db.add(Abono(matricula_id=matricula_id, monto=round(monto, 2), metodo=metodo, notas=notas.strip()))
+    try:
+        fecha_dt = datetime.combine(date.fromisoformat(fecha), datetime.min.time()) if fecha else datetime.utcnow()
+    except ValueError:
+        fecha_dt = datetime.utcnow()
+    db.add(Abono(matricula_id=matricula_id, monto=round(monto, 2), metodo=metodo, notas=notas.strip(), fecha=fecha_dt))
     db.commit()
     return RedirectResponse(url=f"/escuela/matriculas/{matricula_id}", status_code=303)
 
@@ -1633,6 +1638,7 @@ async def export_notas_salon(request: Request, salon_id: int, db: Session = Depe
         Matricula.salon_id == salon_id
     ).order_by(Matricula.id).all()
     wb = openpyxl.Workbook()
+    wb.remove(wb.active)
     for mes_num in [1, 2, 3, 4]:
         ws = wb.create_sheet(f"Mes {mes_num}")
         header = ["Alumno", "DNI"]
@@ -1872,7 +1878,7 @@ async def notas_salon_get(request: Request, salon_id: int, mes: int = 1, db: Ses
     salon = db.query(Salon).filter(Salon.id == salon_id).first()
     if not salon:
         return RedirectResponse(url="/escuela", status_code=303)
-    matriculas = [m for m in salon.matriculas if m.estado in ("activo", "activa")]
+    matriculas = [m for m in salon.matriculas if m.estado == "activo"]
     notas_map = {}
     for m in matriculas:
         for n in m.notas_semana:
@@ -1883,11 +1889,10 @@ async def notas_salon_get(request: Request, salon_id: int, mes: int = 1, db: Ses
         for e in m.examenes_mes:
             if e.mes == mes:
                 examenes_map[m.id] = e
-    return templates.TemplateResponse("escuela/notas_salon.html", {
-        "request": request, "session_user": u,
-        "salon": salon, "matriculas": matriculas,
-        "mes": mes, "notas_map": notas_map, "examenes_map": examenes_map,
-    })
+    return templates.TemplateResponse(request, "escuela/notas_salon.html", ctx(
+        request, salon=salon, matriculas=matriculas,
+        mes=mes, notas_map=notas_map, examenes_map=examenes_map,
+    ))
 
 
 @app.post("/escuela/salones/{salon_id}/notas")
@@ -1918,36 +1923,43 @@ async def notas_salon_post(request: Request, salon_id: int, db: Session = Depend
                 valor = float(val) if val.strip() else None
             except ValueError:
                 valor = None
+            ns = db.query(NotaSemana).filter(
+                NotaSemana.matricula_id == mat_id,
+                NotaSemana.mes == mes,
+                NotaSemana.semana == semana,
+            ).first()
             if valor is not None:
-                ns = db.query(NotaSemana).filter(
-                    NotaSemana.matricula_id == mat_id,
-                    NotaSemana.mes == mes,
-                    NotaSemana.semana == semana,
-                ).first()
                 if not ns:
                     ns = NotaSemana(matricula_id=mat_id, mes=mes, semana=semana, registrado_por_id=registrador_id)
                     db.add(ns)
                     db.flush()
                 setattr(ns, campo, valor)
+            elif ns:
+                setattr(ns, campo, None)
         elif key.startswith("examen_"):
             parts = key.split("_")
             if len(parts) >= 2:
-                mat_id = int(parts[1])
+                try:
+                    mat_id = int(parts[1])
+                except (ValueError, IndexError):
+                    continue
                 campo = "_".join(parts[2:]) if len(parts) > 2 else "nota"
                 try:
                     valor = float(val) if val.strip() else None
                 except ValueError:
                     valor = None
+                em = db.query(ExamenMes).filter(
+                    ExamenMes.matricula_id == mat_id,
+                    ExamenMes.mes == mes,
+                ).first()
                 if valor is not None:
-                    em = db.query(ExamenMes).filter(
-                        ExamenMes.matricula_id == mat_id,
-                        ExamenMes.mes == mes,
-                    ).first()
                     if not em:
                         em = ExamenMes(matricula_id=mat_id, mes=mes, registrado_por_id=registrador_id)
                         db.add(em)
                         db.flush()
                     setattr(em, campo if campo in ("nota", "exposicion") else "nota", valor)
+                elif em:
+                    setattr(em, campo if campo in ("nota", "exposicion") else "nota", None)
     db.commit()
     return RedirectResponse(url=f"/escuela/salones/{salon_id}/notas?mes={mes}", status_code=303)
 
@@ -1962,7 +1974,7 @@ async def devocional_salon_get(request: Request, salon_id: int, semana: str = ""
     salon = db.query(Salon).filter(Salon.id == salon_id).first()
     if not salon:
         return RedirectResponse(url="/escuela", status_code=303)
-    matriculas = [m for m in salon.matriculas if m.estado in ("activo", "activa")]
+    matriculas = [m for m in salon.matriculas if m.estado == "activo"]
     today = date.today()
     semana_sel = semana or today.isoformat()
     registros_map = {}
@@ -1970,12 +1982,11 @@ async def devocional_salon_get(request: Request, salon_id: int, semana: str = ""
         for r in m.devocionales:
             if r.fecha.isoformat() == semana_sel:
                 registros_map[m.id] = r
-    return templates.TemplateResponse("escuela/devocional.html", {
-        "request": request, "session_user": u,
-        "salon": salon, "matriculas": matriculas,
-        "semana": semana_sel, "today": today.isoformat(),
-        "registros_map": registros_map,
-    })
+    return templates.TemplateResponse(request, "escuela/devocional.html", ctx(
+        request, salon=salon, matriculas=matriculas,
+        semana=semana_sel, today=today.isoformat(),
+        registros_map=registros_map,
+    ))
 
 
 @app.post("/escuela/salones/{salon_id}/devocional")
