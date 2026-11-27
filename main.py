@@ -714,7 +714,7 @@ async def salon_crear(
 
 @app.get("/escuela/salones/{salon_id}")
 async def salon_detalle(request: Request, salon_id: int, db: Session = Depends(get_db)):
-    u, redir = require_roles(request, "maestro")
+    u, redir = require_roles(request, "maestro", "encargado_devocional")
     if redir:
         return redir
     salon = db.query(Salon).filter(Salon.id == salon_id).first()
@@ -1257,7 +1257,7 @@ async def encuentro_nuevo(
 
 @app.get("/encuentro/{grupo_id}")
 async def encuentro_detalle(request: Request, grupo_id: int, db: Session = Depends(get_db)):
-    u, redir = require_roles(request, "lider_g1")
+    u, redir = require_roles(request, "lider_g1", "lider_g2", "encargado_encuentro")
     if redir:
         return redir
     g = db.query(GrupoEncuentro).filter(GrupoEncuentro.id == grupo_id).first()
@@ -1278,7 +1278,7 @@ async def encuentro_inscribir(
     talla_polo: str = Form(""),
     db: Session = Depends(get_db),
 ):
-    u, redir = require_roles(request, "lider_g1")
+    u, redir = require_roles(request, "lider_g1", "lider_g2", "encargado_encuentro")
     if redir:
         return redir
     g = db.query(GrupoEncuentro).filter(GrupoEncuentro.id == grupo_id).first()
@@ -1317,7 +1317,7 @@ async def encuentro_pago(
     metodo: str = Form("efectivo"),
     db: Session = Depends(get_db),
 ):
-    u, redir = require_roles(request, "lider_g1")
+    u, redir = require_roles(request, "lider_g1", "lider_g2", "encargado_encuentro")
     if redir:
         return redir
     ins = db.query(InscripcionEncuentro).filter(InscripcionEncuentro.id == ins_id).first()
@@ -1337,7 +1337,7 @@ async def encuentro_pago(
 
 @app.post("/encuentro/inscripciones/{ins_id}/completar")
 async def encuentro_completar(request: Request, ins_id: int, db: Session = Depends(get_db)):
-    u, redir = require_roles(request, "lider_g1")
+    u, redir = require_roles(request, "lider_g1", "lider_g2", "encargado_encuentro")
     if redir:
         return redir
     ins = db.query(InscripcionEncuentro).filter(InscripcionEncuentro.id == ins_id).first()
@@ -1364,7 +1364,7 @@ async def encuentro_completar(request: Request, ins_id: int, db: Session = Depen
 
 @app.post("/encuentro/inscripciones/{ins_id}/retirar")
 async def encuentro_retirar(request: Request, ins_id: int, db: Session = Depends(get_db)):
-    u, redir = require_roles(request, "lider_g1")
+    u, redir = require_roles(request, "lider_g1", "lider_g2", "encargado_encuentro")
     if redir:
         return redir
     ins = db.query(InscripcionEncuentro).filter(InscripcionEncuentro.id == ins_id).first()
@@ -1381,7 +1381,7 @@ async def encuentro_estado(
     estado: str = Form(...),
     db: Session = Depends(get_db),
 ):
-    u, redir = require_roles(request, "lider_g1")
+    u, redir = require_roles(request, "lider_g1", "lider_g2", "encargado_encuentro")
     if redir:
         return redir
     g = db.query(GrupoEncuentro).filter(GrupoEncuentro.id == grupo_id).first()
@@ -1840,6 +1840,8 @@ async def notas_salon_post(request: Request, salon_id: int, db: Session = Depend
         return redir
     form = await request.form()
     mes = int(form.get("mes", 1))
+    registrador = db.query(Persona).filter(Persona.dni == u["dni"]).first()
+    registrador_id = registrador.id if registrador else None
     for key, val in form.items():
         if key.startswith("nota_"):
             # format: nota_{mat_id}_{semana}_{campo}  where campo may contain underscores
@@ -1866,7 +1868,7 @@ async def notas_salon_post(request: Request, salon_id: int, db: Session = Depend
                     NotaSemana.semana == semana,
                 ).first()
                 if not ns:
-                    ns = NotaSemana(matricula_id=mat_id, mes=mes, semana=semana)
+                    ns = NotaSemana(matricula_id=mat_id, mes=mes, semana=semana, registrado_por_id=registrador_id)
                     db.add(ns)
                     db.flush()
                 setattr(ns, campo, valor)
@@ -1885,7 +1887,7 @@ async def notas_salon_post(request: Request, salon_id: int, db: Session = Depend
                         ExamenMes.mes == mes,
                     ).first()
                     if not em:
-                        em = ExamenMes(matricula_id=mat_id, mes=mes)
+                        em = ExamenMes(matricula_id=mat_id, mes=mes, registrado_por_id=registrador_id)
                         db.add(em)
                         db.flush()
                     setattr(em, campo if campo in ("nota", "exposicion") else "nota", valor)
@@ -1927,12 +1929,16 @@ async def devocional_salon_post(request: Request, salon_id: int, db: Session = D
     form = await request.form()
     semana = form.get("semana", date.today().isoformat())
     fecha = date.fromisoformat(semana)
-    matriculas = db.query(Matricula).filter(Matricula.salon_id == salon_id).all()
+    registrador = db.query(Persona).filter(Persona.dni == u["dni"]).first()
+    registrador_id = registrador.id if registrador else None
+    mes_num = int(form.get("mes_num", 1))
+    semana_num = int(form.get("semana_num", 1))
+    matriculas = db.query(Matricula).filter(
+        Matricula.salon_id == salon_id, Matricula.estado == "activo"
+    ).all()
     for m in matriculas:
         trajo = form.get(f"trajo_{m.id}") == "on"
         completo = form.get(f"completo_{m.id}") == "on"
-        mes_num = int(form.get("mes_num", 1))
-        semana_num = int(form.get("semana_num", 1))
         reg = db.query(RegistroDevocional).filter(
             RegistroDevocional.matricula_id == m.id,
             RegistroDevocional.fecha == fecha,
@@ -1944,6 +1950,7 @@ async def devocional_salon_post(request: Request, salon_id: int, db: Session = D
         reg.completo = completo
         reg.mes = mes_num
         reg.semana = semana_num
+        reg.registrado_por_id = registrador_id
     db.commit()
     return RedirectResponse(url=f"/escuela/salones/{salon_id}/devocional?semana={semana}", status_code=303)
 

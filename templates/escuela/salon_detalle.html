@@ -13,14 +13,16 @@
       <h1 class="page-title">{{ salon.nombre }}</h1>
       <div style="font-size:13px;color:#8B7A5A;margin-top:4px">Nivel {{ salon.nivel }}{% if salon.turno %} · {{ salon.turno }}{% endif %}{% if salon.anio %} · {{ salon.anio }}{% endif %}</div>
     </div>
-    {% if "admin" in session_user.roles or "maestro" in session_user.roles %}
+    {% if "admin" in session_user.roles or "maestro" in session_user.roles or "encargado_devocional" in session_user.roles %}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       {% if "admin" in session_user.roles %}
       <button onclick="document.getElementById('form-matricular').style.display=document.getElementById('form-matricular').style.display==='none'?'block':'none'" class="btn-gold">
         + Matricular Estudiante
       </button>
       {% endif %}
+      {% if "admin" in session_user.roles or "maestro" in session_user.roles %}
       <a href="/escuela/salones/{{ salon.id }}/notas" class="btn-outline" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px">📝 Notas</a>
+      {% endif %}
       <a href="/escuela/salones/{{ salon.id }}/devocional" class="btn-outline" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px">📖 Devocional</a>
     </div>
     {% endif %}

@@ -85,7 +85,7 @@
         {% for a in m.abonos|sort(attribute='fecha', reverse=True) %}
         <div style="display:flex;align-items:center;justify-content:space-between;padding:8px 0;border-bottom:1px solid #F0EBE0">
           <div>
-            <div style="font-size:12px;font-weight:600;color:#1A160E">{{ a.concepto.concepto if a.concepto else "Pago" }}</div>
+            <div style="font-size:12px;font-weight:600;color:#1A160E">{{ a.notas or "Pago" }}</div>
             <div style="font-size:11px;color:#8B7A5A">{{ a.fecha.strftime("%d/%m/%Y") if a.fecha else "" }}</div>
           </div>
           <div style="display:flex;align-items:center;gap:8px">
@@ -111,7 +111,7 @@
     <form method="post" action="/escuela/matriculas/{{ m.id }}/nota">
       {% set n = m.nota %}
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
-        {% for campo, label in [("bimestre1","1er Bimestre"),("bimestre2","2do Bimestre"),("bimestre3","3er Bimestre"),("bimestre4","4to Bimestre"),("examen_parcial","Parcial"),("examen_final","Final"),("promedio_practicas","Prácticas"),("asistencia","Asistencia")] %}
+        {% for campo, label in [("asistencia","Asistencia"),("uniforme","Uniforme"),("devocional","Devocional"),("examen_oral","Eva. Oral"),("control_libro","Control Libro"),("examenes_mensuales","Exámenes"),("exposicion","Exposición"),("trabajo_final","T. Final")] %}
         <div>
           <label class="field-label" style="font-size:10px">{{ label }}</label>
           <input type="number" name="{{ campo }}" min="0" max="20" step="0.5"
@@ -149,7 +149,7 @@
     <div class="card" style="padding:20px">
       <h3 style="font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:0.8px;margin:0 0 14px">Cambiar Salón</h3>
       <form method="post" action="/escuela/matriculas/{{ m.id }}/cambiar-salon" style="display:flex;gap:10px">
-        <select name="salon_id" class="input-field">
+        <select name="nuevo_salon_id" class="input-field">
           {% for s in salones %}
           <option value="{{ s.id }}" {% if s.id == m.salon_id %}selected{% endif %}>{{ s.nombre }}</option>
           {% endfor %}

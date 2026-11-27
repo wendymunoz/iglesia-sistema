@@ -130,27 +130,33 @@
       </a>
       {% endif %}
 
-      {% if "admin" in session_user.roles or "maestro" in session_user.roles %}
+      {% if "admin" in session_user.roles or "maestro" in session_user.roles or "encargado_devocional" in session_user.roles %}
       <div class="sidebar-section">Escuela</div>
+      {% if "admin" in session_user.roles or "maestro" in session_user.roles %}
       <a href="/escuela" class="nav-link">
         <span class="icon">🎓</span> Salones
       </a>
+      {% endif %}
       <a href="/mis-notas" class="nav-link">
         <span class="icon">📝</span> Mis Notas
       </a>
+      {% if "admin" in session_user.roles or "maestro" in session_user.roles %}
       <a href="/escuela/pendientes-matricula" class="nav-link">
         <span class="icon">🔔</span> Pendientes Matrícula
       </a>
       {% endif %}
+      {% endif %}
 
-      {% if "admin" in session_user.roles or "lider_g1" in session_user.roles or "lider_g2" in session_user.roles %}
+      {% if "admin" in session_user.roles or "lider_g1" in session_user.roles or "lider_g2" in session_user.roles or "encargado_encuentro" in session_user.roles %}
       <div class="sidebar-section">Liderazgo</div>
+      {% if "admin" in session_user.roles or "lider_g1" in session_user.roles or "lider_g2" in session_user.roles %}
       <a href="/celulas" class="nav-link">
         <span class="icon">🏠</span> Células
       </a>
       <a href="/liderazgo/reuniones" class="nav-link">
         <span class="icon">📋</span> Reunión Líderes
       </a>
+      {% endif %}
       <a href="/encuentro" class="nav-link">
         <span class="icon">🕊️</span> Encuentro
       </a>

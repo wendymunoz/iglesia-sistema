@@ -54,10 +54,10 @@
     <!-- Balance -->
     <div style="display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding-top:16px;border-top:1px solid #F0EBE0">
       <span style="font-size:13px;color:#8B7A5A">Saldo pendiente</span>
-      {% if m.saldo_pendiente %}
-      {% set saldo = m.saldo_pendiente() %}
-      <span style="font-size:15px;font-weight:700;color:{% if saldo > 0 %}#DC2626{% else %}#16A34A{% endif %}">
-        {% if saldo > 0 %}S/. {{ "%.0f"|format(saldo) }}{% else %}Al día ✓{% endif %}
+      {% if saldo_fn %}
+      {% set saldo = saldo_fn(m) %}
+      <span style="font-size:15px;font-weight:700;color:{% if saldo.pendiente > 0 %}#DC2626{% else %}#16A34A{% endif %}">
+        {% if saldo.pendiente > 0 %}S/. {{ "%.0f"|format(saldo.pendiente) }}{% else %}Al día ✓{% endif %}
       </span>
       {% endif %}
     </div>
