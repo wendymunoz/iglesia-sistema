@@ -8,7 +8,7 @@
       <div class="page-breadcrumb">Liderazgo</div>
       <h1 class="page-title">Reunión de Líderes</h1>
     </div>
-    {% if "admin" in session_user.roles %}
+    {% if "admin" in session_user.roles or "lider_g1" in session_user.roles or "lider_g2" in session_user.roles %}
     <button onclick="document.getElementById('form-reunion').style.display=document.getElementById('form-reunion').style.display==='none'?'block':'none'" class="btn-gold">
       + Nueva Reunión
     </button>
@@ -19,7 +19,7 @@
   <div class="alert-gold" style="margin-bottom:16px"><span>✅</span><span style="font-size:13px;color:#7A5F0A">{{ msg }}</span></div>
   {% endif %}
 
-  {% if "admin" in session_user.roles %}
+  {% if "admin" in session_user.roles or "lider_g1" in session_user.roles or "lider_g2" in session_user.roles %}
   <div id="form-reunion" style="display:none;margin-bottom:20px">
     <div class="card" style="padding:24px">
       <h3 style="font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:0.8px;margin:0 0 16px">Crear Nueva Reunión</h3>

@@ -36,6 +36,7 @@ ROLES = {
     "tesorero":             "Tesorero",
     "encargado_encuentro":  "Enc. Grupos de Encuentro",
     "encargado_pre_post":   "Enc. Pre/Post Encuentro",
+    "encargado_devocional": "Enc. Devocional",
     "miembro":              "Miembro",
 }
 
@@ -261,6 +262,12 @@ class Matricula(Base):
     abonos       = relationship("Abono", back_populates="matricula", cascade="all, delete-orphan")
     historial    = relationship("HistorialSalon", back_populates="matricula", cascade="all, delete-orphan")
     nota         = relationship("Nota", back_populates="matricula", uselist=False, cascade="all, delete-orphan")
+    notas_semana = relationship("NotaSemana", back_populates="matricula", cascade="all, delete-orphan",
+                                order_by="NotaSemana.mes, NotaSemana.semana")
+    examenes_mes = relationship("ExamenMes", back_populates="matricula", cascade="all, delete-orphan",
+                                order_by="ExamenMes.mes")
+    devocionales = relationship("RegistroDevocional", back_populates="matricula", cascade="all, delete-orphan",
+                                order_by="RegistroDevocional.fecha")
 
 
 class ConceptoPago(Base):
@@ -310,6 +317,65 @@ class Nota(Base):
     trabajo_final      = Column(Float, nullable=True)
     nota_final         = Column(Float, nullable=True)
     matricula          = relationship("Matricula", back_populates="nota")
+
+
+class NotaSemana(Base):
+    __tablename__ = "notas_semana"
+    __table_args__ = (UniqueConstraint("matricula_id", "mes", "semana"),)
+    id               = Column(Integer, primary_key=True)
+    matricula_id     = Column(Integer, ForeignKey("matriculas.id"), nullable=False)
+    mes              = Column(Integer, nullable=False)   # 1-4
+    semana           = Column(Integer, nullable=False)   # 1-4
+    asistencia       = Column(Float, nullable=True)
+    uniforme         = Column(Float, nullable=True)
+    eva_oral         = Column(Float, nullable=True)
+    control_libro    = Column(Float, nullable=True)
+    registrado_por_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    creado_en        = Column(DateTime, default=datetime.utcnow)
+    matricula        = relationship("Matricula", back_populates="notas_semana")
+    registrador      = relationship("Persona", foreign_keys=[registrado_por_id])
+
+
+class ExamenMes(Base):
+    __tablename__ = "examenes_mes"
+    __table_args__ = (UniqueConstraint("matricula_id", "mes"),)
+    id               = Column(Integer, primary_key=True)
+    matricula_id     = Column(Integer, ForeignKey("matriculas.id"), nullable=False)
+    mes              = Column(Integer, nullable=False)   # 1-4
+    nota             = Column(Float, nullable=True)
+    exposicion       = Column(Float, nullable=True)      # solo mes 4
+    registrado_por_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    matricula        = relationship("Matricula", back_populates="examenes_mes")
+
+
+class RegistroDevocional(Base):
+    __tablename__ = "registros_devocional"
+    __table_args__ = (UniqueConstraint("matricula_id", "fecha"),)
+    id               = Column(Integer, primary_key=True)
+    matricula_id     = Column(Integer, ForeignKey("matriculas.id"), nullable=False)
+    fecha            = Column(Date, nullable=False)
+    mes              = Column(Integer, nullable=False)    # 1-4
+    semana           = Column(Integer, nullable=False)    # 1-4
+    trajo            = Column(Boolean, default=False)
+    completo         = Column(Boolean, default=False)
+    registrado_por_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    matricula        = relationship("Matricula", back_populates="devocionales")
+    registrador      = relationship("Persona", foreign_keys=[registrado_por_id])
+
+
+class Diezmo(Base):
+    __tablename__ = "diezmos"
+    id               = Column(Integer, primary_key=True)
+    persona_id       = Column(Integer, ForeignKey("personas.id"), nullable=False)
+    monto            = Column(Float, nullable=False)
+    fecha            = Column(Date, nullable=False)
+    mes              = Column(Integer, nullable=True)   # 1-12
+    anio             = Column(Integer, nullable=True)
+    notas            = Column(Text, default="")
+    registrado_por_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    creado_en        = Column(DateTime, default=datetime.utcnow)
+    persona          = relationship("Persona", foreign_keys=[persona_id])
+    registrador      = relationship("Persona", foreign_keys=[registrado_por_id])
 
 
 # ─── OFRENDAS ─────────────────────────────────────────────────────────────────
@@ -469,6 +535,14 @@ def saldo_matricula(m: Matricula) -> dict:
     return {"deuda": deuda, "abonado": abonado, "pendiente": max(deuda - abonado, 0)}
 
 
+def nota_devocional(trajo: bool, completo: bool) -> float:
+    if trajo and completo:
+        return 20.0
+    if trajo:
+        return 10.0
+    return 0.0
+
+
 def calcular_nota_final(n: Nota) -> float | None:
     campos = [n.asistencia, n.uniforme, n.devocional, n.examen_oral,
               n.control_libro, n.examenes_mensuales, n.exposicion, n.trabajo_final]
@@ -552,6 +626,7 @@ def init_db():
             conn.execute(text("ALTER TABLE salones ADD COLUMN IF NOT EXISTS turno VARCHAR(20) DEFAULT ''"))
             conn.execute(text("ALTER TABLE salones ADD COLUMN IF NOT EXISTS anio INTEGER DEFAULT 0"))
             conn.execute(text("ALTER TABLE personas ADD COLUMN IF NOT EXISTS celula_id INTEGER REFERENCES celulas(id)"))
+            conn.execute(text("ALTER TABLE personas ADD COLUMN IF NOT EXISTS fecha_nacimiento DATE"))
             conn.commit()
     except Exception:
         pass

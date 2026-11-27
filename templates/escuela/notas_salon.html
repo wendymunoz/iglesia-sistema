@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Notas — {{ salon.nombre }}{% endblock %}
+{% block content %}
+<div style="padding:32px;max-width:1100px">
+
+  <div class="page-breadcrumb" style="margin-bottom:6px">
+    <a href="/escuela" style="color:#C9A227;text-decoration:none">Salones</a>
+    <span style="color:#C0B090">›</span>
+    <a href="/escuela/salones/{{ salon.id }}" style="color:#C9A227;text-decoration:none">{{ salon.nombre }}</a>
+    <span style="color:#C0B090">›</span>
+    Notas
+  </div>
+  <div class="page-header" style="margin-bottom:20px">
+    <div>
+      <h1 class="page-title">📝 Registro de Notas</h1>
+      <div style="font-size:13px;color:#8B7A5A;margin-top:4px">{{ salon.nombre }}</div>
+    </div>
+    <!-- Selector de mes -->
+    <div style="display:flex;gap:8px">
+      {% for m in [1,2,3,4] %}
+      <a href="?mes={{ m }}"
+         style="padding:8px 16px;border-radius:8px;text-decoration:none;font-size:13px;font-weight:600;
+                {% if mes == m %}background:#C9A227;color:#fff{% else %}background:#F7F5F0;color:#3A3020;border:1px solid #E5E0D5{% endif %}">
+        Mes {{ m }}
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+
+  {% if not matriculas %}
+  <div class="card" style="padding:40px;text-align:center;color:#B8A888">No hay estudiantes activos en este salón.</div>
+  {% else %}
+  <form method="post">
+    <input type="hidden" name="mes" value="{{ mes }}"/>
+
+    <div style="overflow-x:auto">
+    <table class="data-table" style="min-width:900px">
+      <thead>
+        <tr>
+          <th style="min-width:160px">Estudiante</th>
+          <th colspan="4" style="text-align:center;border-left:2px solid #E5E0D5">Semana 1</th>
+          <th colspan="4" style="text-align:center;border-left:2px solid #E5E0D5">Semana 2</th>
+          <th colspan="4" style="text-align:center;border-left:2px solid #E5E0D5">Semana 3</th>
+          <th colspan="4" style="text-align:center;border-left:2px solid #E5E0D5">Semana 4</th>
+          <th style="text-align:center;border-left:2px solid #E5E0D5">Examen{% if mes == 4 %}<br/><small>Exposic.</small>{% endif %}</th>
+        </tr>
+        <tr style="font-size:11px;color:#8B7A5A">
+          <th></th>
+          {% for s in [1,2,3,4] %}
+          <th style="border-left:2px solid #E5E0D5">Asist.</th>
+          <th>Unif.</th>
+          <th>Eva.Oral</th>
+          <th>Ctrl.Lib.</th>
+          {% endfor %}
+          <th style="border-left:2px solid #E5E0D5">Exam.</th>
+          {% if mes == 4 %}<th>Expos.</th>{% endif %}
+        </tr>
+      </thead>
+      <tbody>
+        {% for mat in matriculas %}
+        <tr>
+          <td style="font-weight:600;color:#1A160E;font-size:13px">{{ mat.persona.nombre_completo }}</td>
+          {% for semana in [1,2,3,4] %}
+          {% set n = notas_map.get((mat.id, semana)) %}
+          <td style="border-left:2px solid #E5E0D5;padding:4px">
+            <input type="number" name="nota_{{ mat.id }}_{{ semana }}_asistencia"
+                   value="{{ n.asistencia if n and n.asistencia is not none else '' }}"
+                   min="0" max="20" step="0.5" style="width:52px;padding:4px;border:1px solid #E5E0D5;border-radius:4px;font-size:12px;text-align:center"/>
+          </td>
+          <td style="padding:4px">
+            <input type="number" name="nota_{{ mat.id }}_{{ semana }}_uniforme"
+                   value="{{ n.uniforme if n and n.uniforme is not none else '' }}"
+                   min="0" max="20" step="0.5" style="width:52px;padding:4px;border:1px solid #E5E0D5;border-radius:4px;font-size:12px;text-align:center"/>
+          </td>
+          <td style="padding:4px">
+            <input type="number" name="nota_{{ mat.id }}_{{ semana }}_eva_oral"
+                   value="{{ n.eva_oral if n and n.eva_oral is not none else '' }}"
+                   min="0" max="20" step="0.5" style="width:52px;padding:4px;border:1px solid #E5E0D5;border-radius:4px;font-size:12px;text-align:center"/>
+          </td>
+          <td style="padding:4px">
+            <input type="number" name="nota_{{ mat.id }}_{{ semana }}_control_libro"
+                   value="{{ n.control_libro if n and n.control_libro is not none else '' }}"
+                   min="0" max="20" step="0.5" style="width:52px;padding:4px;border:1px solid #E5E0D5;border-radius:4px;font-size:12px;text-align:center"/>
+          </td>
+          {% endfor %}
+          {% set em = examenes_map.get(mat.id) %}
+          <td style="border-left:2px solid #E5E0D5;padding:4px">
+            <input type="number" name="examen_{{ mat.id }}_nota"
+                   value="{{ em.nota if em and em.nota is not none else '' }}"
+                   min="0" max="20" step="0.5" style="width:52px;padding:4px;border:1px solid #C9A227;border-radius:4px;font-size:12px;text-align:center;background:#FFFBF0"/>
+          </td>
+          {% if mes == 4 %}
+          <td style="padding:4px">
+            <input type="number" name="examen_{{ mat.id }}_exposicion"
+                   value="{{ em.exposicion if em and em.exposicion is not none else '' }}"
+                   min="0" max="20" step="0.5" style="width:52px;padding:4px;border:1px solid #C9A227;border-radius:4px;font-size:12px;text-align:center;background:#FFFBF0"/>
+          </td>
+          {% endif %}
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    </div>
+
+    <div style="margin-top:20px;display:flex;gap:10px">
+      <button type="submit" class="btn-gold">Guardar Notas</button>
+      <a href="/escuela/salones/{{ salon.id }}" class="btn-outline" style="text-decoration:none">Volver al Salón</a>
+    </div>
+  </form>
+  {% endif %}
+
+</div>
+{% endblock %}

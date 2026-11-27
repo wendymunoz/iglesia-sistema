@@ -1,0 +1,127 @@
+{% extends "base.html" %}
+{% block title %}Devocional — {{ salon.nombre }}{% endblock %}
+{% block content %}
+<div style="padding:32px;max-width:800px">
+
+  <div class="page-breadcrumb" style="margin-bottom:6px">
+    <a href="/escuela" style="color:#C9A227;text-decoration:none">Salones</a>
+    <span style="color:#C0B090">›</span>
+    <a href="/escuela/salones/{{ salon.id }}" style="color:#C9A227;text-decoration:none">{{ salon.nombre }}</a>
+    <span style="color:#C0B090">›</span>
+    Devocional
+  </div>
+  <div class="page-header" style="margin-bottom:20px">
+    <div>
+      <h1 class="page-title">📖 Registro de Devocional</h1>
+      <div style="font-size:13px;color:#8B7A5A;margin-top:4px">{{ salon.nombre }}</div>
+    </div>
+  </div>
+
+  <!-- Selector de semana -->
+  <div class="card" style="padding:16px;margin-bottom:20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <label class="field-label" style="margin:0;white-space:nowrap">Fecha:</label>
+    <input type="date" id="semana-pick" value="{{ semana }}" max="{{ today }}"
+           style="padding:8px 12px;border:1.5px solid #C9A227;border-radius:8px;font-size:13px;background:#FFFBF0"
+           onchange="window.location.href='/escuela/salones/{{ salon.id }}/devocional?semana='+this.value"/>
+    {% if semana == today %}
+    <span class="badge badge-green">Hoy</span>
+    {% endif %}
+  </div>
+
+  {% if not matriculas %}
+  <div class="card" style="padding:40px;text-align:center;color:#B8A888">No hay estudiantes activos en este salón.</div>
+  {% else %}
+  <form method="post">
+    <input type="hidden" name="semana" value="{{ semana }}"/>
+    <div style="display:flex;gap:12px;margin-bottom:16px;flex-wrap:wrap">
+      <div style="display:flex;align-items:center;gap:8px">
+        <label class="field-label" style="margin:0">Mes del ciclo:</label>
+        <select name="mes_num" class="input-field" style="width:auto">
+          {% for m in [1,2,3,4] %}<option value="{{ m }}">Mes {{ m }}</option>{% endfor %}
+        </select>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px">
+        <label class="field-label" style="margin:0">Semana:</label>
+        <select name="semana_num" class="input-field" style="width:auto">
+          {% for s in [1,2,3,4] %}<option value="{{ s }}">Semana {{ s }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="card" style="padding:0;overflow:hidden">
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th style="min-width:180px">Estudiante</th>
+            <th style="text-align:center">¿Trajo devocional?</th>
+            <th style="text-align:center">¿Está completo?</th>
+            <th style="text-align:center">Nota</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for mat in matriculas %}
+          {% set reg = registros_map.get(mat.id) %}
+          <tr>
+            <td style="font-weight:600;color:#1A160E">{{ mat.persona.nombre_completo }}</td>
+            <td style="text-align:center">
+              <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:8px">
+                <input type="checkbox" name="trajo_{{ mat.id }}" {% if reg and reg.trajo %}checked{% endif %}
+                       style="width:20px;height:20px;accent-color:#C9A227;cursor:pointer"
+                       onchange="calcNota({{ mat.id }})"/>
+                <span style="font-size:13px">Sí</span>
+              </label>
+            </td>
+            <td style="text-align:center">
+              <label style="display:inline-flex;align-items:center;gap:8px;cursor:pointer;padding:8px">
+                <input type="checkbox" name="completo_{{ mat.id }}" {% if reg and reg.completo %}checked{% endif %}
+                       style="width:20px;height:20px;accent-color:#16A34A;cursor:pointer"
+                       onchange="calcNota({{ mat.id }})"/>
+                <span style="font-size:13px">Sí</span>
+              </label>
+            </td>
+            <td style="text-align:center">
+              {% if reg %}
+                {% if reg.trajo and reg.completo %}
+                  {% set nota_val = 20 %}{% set nota_color = "#16A34A" %}
+                {% elif reg.trajo %}
+                  {% set nota_val = 10 %}{% set nota_color = "#C9A227" %}
+                {% else %}
+                  {% set nota_val = 0 %}{% set nota_color = "#DC2626" %}
+                {% endif %}
+              {% else %}
+                {% set nota_val = none %}{% set nota_color = "#B8A888" %}
+              {% endif %}
+              <span id="nota-{{ mat.id }}" style="font-weight:700;font-size:16px;color:{{ nota_color }}">
+                {% if nota_val is not none %}{{ nota_val }}{% else %}—{% endif %}
+              </span>
+            </td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+
+    <div style="margin-top:20px;display:flex;gap:10px">
+      <button type="submit" class="btn-gold">Guardar Registros</button>
+      <a href="/escuela/salones/{{ salon.id }}" class="btn-outline" style="text-decoration:none">Volver al Salón</a>
+    </div>
+  </form>
+  {% endif %}
+
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function calcNota(matId) {
+  const trajo = document.querySelector(`input[name="trajo_${matId}"]`)?.checked;
+  const completo = document.querySelector(`input[name="completo_${matId}"]`)?.checked;
+  const el = document.getElementById(`nota-${matId}`);
+  if (!el) return;
+  let nota, color;
+  if (trajo && completo) { nota = 20; color = '#16A34A'; }
+  else if (trajo) { nota = 10; color = '#C9A227'; }
+  else { nota = 0; color = '#DC2626'; }
+  el.textContent = nota;
+  el.style.color = color;
+}
+</script>
+{% endblock %}

@@ -23,10 +23,11 @@ from database import (
     AsistenciaCulto, Evento,
     AreaServicio, ItemPlantillaArea, AsignacionCulto, ChecklistItemCulto,
     PendienteMatricula,
+    NotaSemana, ExamenMes, RegistroDevocional, Diezmo,
     Culto, Ofrenda, SiembraCocina,
     LiderG12,
     ROLES, ETAPAS, ETAPAS_DISPLAY, CONCEPTOS_NIVEL,
-    saldo_matricula, calcular_nota_final,
+    saldo_matricula, calcular_nota_final, nota_devocional,
 )
 from auth import (
     hashear_pin, verificar_pin, pin_inicial,
@@ -47,6 +48,7 @@ if os.path.isdir("static"):
     app.mount("/static", StaticFiles(directory="static"), name="static")
 
 templates = Jinja2Templates(directory="templates")
+templates.env.filters["enumerate"] = enumerate
 
 
 @app.exception_handler(404)
@@ -538,6 +540,7 @@ async def persona_editar(
     nombre: str = Form(...), apellido: str = Form(""),
     telefono: str = Form(""), email: str = Form(""),
     talla_polo: str = Form(""),
+    fecha_nacimiento: str = Form(""),
     db: Session = Depends(get_db),
 ):
     u, redir = require_admin(request)
@@ -558,6 +561,8 @@ async def persona_editar(
         p.nombre = nombre.strip(); p.apellido = apellido.strip()
         p.telefono = telefono.strip(); p.email = email.strip()
         p.talla_polo = talla_polo.strip()
+        if fecha_nacimiento:
+            p.fecha_nacimiento = date.fromisoformat(fecha_nacimiento)
         db.commit()
         return RedirectResponse(url=f"/personas/{persona_id}", status_code=303)
     celulas = db.query(Celula).filter(Celula.activa == True).order_by(Celula.nombre_casa).all()
@@ -1154,7 +1159,7 @@ async def api_persona_dni(dni: str, db: Session = Depends(get_db)):
     return JSONResponse({
         "encontrado": True,
         "nombre": p.nombre_completo,
-        "celula": p.celulas[0].nombre_casa if p.celulas else None,
+        "celula": p.celula.nombre_casa if p.celula else None,
     })
 
 
@@ -1217,7 +1222,7 @@ async def persona_rapida(request: Request, db: Session = Depends(get_db)):
 
 @app.get("/encuentro")
 async def encuentro_lista(request: Request, db: Session = Depends(get_db)):
-    u, redir = require_roles(request, "lider_g1")
+    u, redir = require_roles(request, "lider_g1", "lider_g2", "encargado_encuentro", "admin")
     if redir:
         return redir
     grupos = db.query(GrupoEncuentro).order_by(GrupoEncuentro.id.desc()).all()
@@ -1235,7 +1240,7 @@ async def encuentro_nuevo(
     notas: str = Form(""),
     db: Session = Depends(get_db),
 ):
-    u, redir = require_roles(request, "lider_g1")
+    u, redir = require_roles(request, "lider_g1", "lider_g2", "encargado_encuentro", "admin")
     if redir:
         return redir
     encargado = db.query(Persona).filter(Persona.dni == u["dni"]).first()
@@ -1770,11 +1775,20 @@ async def pendiente_matricular(
         fecha_ingreso=date.today(),
     )
     db.add(matricula)
+    db.flush()  # obtener matricula.id
+    for cp_data in CONCEPTOS_NIVEL:
+        db.add(ConceptoPago(
+            matricula_id=matricula.id,
+            concepto=cp_data["concepto"],
+            mes=cp_data["mes"],
+            monto=cp_data["monto"],
+        ))
+    db.add(Nota(matricula_id=matricula.id))
     pm.estado = "matriculado"
     pm.notas = notas.strip()
-    # Avanzar etapa si aun esta en pos_encuentro
-    if pm.persona and pm.persona.proceso and pm.persona.proceso.etapa == "pos_encuentro":
-        pm.persona.proceso.etapa = "discipulo"
+    # Avanzar etapa si aun esta en post_encuentro
+    if pm.persona and pm.persona.proceso and pm.persona.proceso.etapa == "post_encuentro":
+        pm.persona.proceso.etapa = "nivel_1"
     db.commit()
     return RedirectResponse(url=f"/escuela/pendientes-matricula?ok={pm.persona.nombre_completo}+matriculado+en+{salon.nombre}", status_code=303)
 
@@ -1789,4 +1803,208 @@ async def pendiente_descartar(request: Request, pm_id: int, db: Session = Depend
         pm.estado = "descartado"
         db.commit()
     return RedirectResponse(url="/escuela/pendientes-matricula", status_code=303)
+
+
+# ─── NOTAS POR SEMANA ──────────────────────────────────────────────────────────
+
+@app.get("/escuela/salones/{salon_id}/notas")
+async def notas_salon_get(request: Request, salon_id: int, mes: int = 1, db: Session = Depends(get_db)):
+    u, redir = require_roles(request, "maestro", "encargado_devocional")
+    if redir:
+        return redir
+    salon = db.query(Salon).filter(Salon.id == salon_id).first()
+    if not salon:
+        return RedirectResponse(url="/escuela", status_code=303)
+    matriculas = [m for m in salon.matriculas if m.estado in ("activo", "activa")]
+    notas_map = {}
+    for m in matriculas:
+        for n in m.notas_semana:
+            if n.mes == mes:
+                notas_map[(m.id, n.semana)] = n
+    examenes_map = {}
+    for m in matriculas:
+        for e in m.examenes_mes:
+            if e.mes == mes:
+                examenes_map[m.id] = e
+    return templates.TemplateResponse("escuela/notas_salon.html", {
+        "request": request, "session_user": u,
+        "salon": salon, "matriculas": matriculas,
+        "mes": mes, "notas_map": notas_map, "examenes_map": examenes_map,
+    })
+
+
+@app.post("/escuela/salones/{salon_id}/notas")
+async def notas_salon_post(request: Request, salon_id: int, db: Session = Depends(get_db)):
+    u, redir = require_roles(request, "maestro", "encargado_devocional")
+    if redir:
+        return redir
+    form = await request.form()
+    mes = int(form.get("mes", 1))
+    for key, val in form.items():
+        if key.startswith("nota_"):
+            # format: nota_{mat_id}_{semana}_{campo}  where campo may contain underscores
+            rest = key[5:]  # strip "nota_"
+            idx1 = rest.index("_")
+            rest2 = rest[idx1+1:]
+            idx2 = rest2.index("_")
+            try:
+                mat_id = int(rest[:idx1])
+                semana = int(rest2[:idx2])
+                campo = rest2[idx2+1:]
+            except (ValueError, IndexError):
+                continue
+            if campo not in ("asistencia", "uniforme", "eva_oral", "control_libro"):
+                continue
+            try:
+                valor = float(val) if val.strip() else None
+            except ValueError:
+                valor = None
+            if valor is not None:
+                ns = db.query(NotaSemana).filter(
+                    NotaSemana.matricula_id == mat_id,
+                    NotaSemana.mes == mes,
+                    NotaSemana.semana == semana,
+                ).first()
+                if not ns:
+                    ns = NotaSemana(matricula_id=mat_id, mes=mes, semana=semana)
+                    db.add(ns)
+                    db.flush()
+                setattr(ns, campo, valor)
+        elif key.startswith("examen_"):
+            parts = key.split("_")
+            if len(parts) >= 2:
+                mat_id = int(parts[1])
+                campo = "_".join(parts[2:]) if len(parts) > 2 else "nota"
+                try:
+                    valor = float(val) if val.strip() else None
+                except ValueError:
+                    valor = None
+                if valor is not None:
+                    em = db.query(ExamenMes).filter(
+                        ExamenMes.matricula_id == mat_id,
+                        ExamenMes.mes == mes,
+                    ).first()
+                    if not em:
+                        em = ExamenMes(matricula_id=mat_id, mes=mes)
+                        db.add(em)
+                        db.flush()
+                    setattr(em, campo if campo in ("nota", "exposicion") else "nota", valor)
+    db.commit()
+    return RedirectResponse(url=f"/escuela/salones/{salon_id}/notas?mes={mes}", status_code=303)
+
+
+# ─── DEVOCIONAL ────────────────────────────────────────────────────────────────
+
+@app.get("/escuela/salones/{salon_id}/devocional")
+async def devocional_salon_get(request: Request, salon_id: int, semana: str = "", db: Session = Depends(get_db)):
+    u, redir = require_roles(request, "encargado_devocional", "maestro")
+    if redir:
+        return redir
+    salon = db.query(Salon).filter(Salon.id == salon_id).first()
+    if not salon:
+        return RedirectResponse(url="/escuela", status_code=303)
+    matriculas = [m for m in salon.matriculas if m.estado in ("activo", "activa")]
+    today = date.today()
+    semana_sel = semana or today.isoformat()
+    registros_map = {}
+    for m in matriculas:
+        for r in m.devocionales:
+            if r.fecha.isoformat() == semana_sel:
+                registros_map[m.id] = r
+    return templates.TemplateResponse("escuela/devocional.html", {
+        "request": request, "session_user": u,
+        "salon": salon, "matriculas": matriculas,
+        "semana": semana_sel, "today": today.isoformat(),
+        "registros_map": registros_map,
+    })
+
+
+@app.post("/escuela/salones/{salon_id}/devocional")
+async def devocional_salon_post(request: Request, salon_id: int, db: Session = Depends(get_db)):
+    u, redir = require_roles(request, "encargado_devocional", "maestro")
+    if redir:
+        return redir
+    form = await request.form()
+    semana = form.get("semana", date.today().isoformat())
+    fecha = date.fromisoformat(semana)
+    matriculas = db.query(Matricula).filter(Matricula.salon_id == salon_id).all()
+    for m in matriculas:
+        trajo = form.get(f"trajo_{m.id}") == "on"
+        completo = form.get(f"completo_{m.id}") == "on"
+        mes_num = int(form.get("mes_num", 1))
+        semana_num = int(form.get("semana_num", 1))
+        reg = db.query(RegistroDevocional).filter(
+            RegistroDevocional.matricula_id == m.id,
+            RegistroDevocional.fecha == fecha,
+        ).first()
+        if not reg:
+            reg = RegistroDevocional(matricula_id=m.id, fecha=fecha, mes=mes_num, semana=semana_num)
+            db.add(reg)
+        reg.trajo = trajo
+        reg.completo = completo
+        reg.mes = mes_num
+        reg.semana = semana_num
+    db.commit()
+    return RedirectResponse(url=f"/escuela/salones/{salon_id}/devocional?semana={semana}", status_code=303)
+
+
+# ─── DIEZMOS ──────────────────────────────────────────────────────────────────
+
+@app.get("/finanzas/diezmos")
+async def diezmos_get(request: Request, mes: int = 0, anio: int = 0, db: Session = Depends(get_db)):
+    u, redir = require_roles(request, "admin", "tesorero")
+    if redir:
+        return redir
+    hoy = date.today()
+    mes = mes or hoy.month
+    anio = anio or hoy.year
+    diezmos = db.query(Diezmo).filter(Diezmo.mes == mes, Diezmo.anio == anio).order_by(Diezmo.fecha.desc()).all()
+    personas = db.query(Persona).filter(Persona.activo == True).order_by(Persona.nombre).all()
+    total = sum(d.monto for d in diezmos)
+    return templates.TemplateResponse("finanzas/diezmos.html", {
+        "request": request, "session_user": u,
+        "diezmos": diezmos, "personas": personas,
+        "mes": mes, "anio": anio, "total": total,
+        "today": hoy.isoformat(),
+    })
+
+
+@app.post("/finanzas/diezmos")
+async def diezmos_post(
+    request: Request,
+    persona_id: int = Form(...),
+    monto: float = Form(...),
+    fecha: str = Form(""),
+    observacion: str = Form(""),
+    db: Session = Depends(get_db),
+):
+    u, redir = require_roles(request, "admin", "tesorero")
+    if redir:
+        return redir
+    hoy = date.today()
+    fecha_dt = date.fromisoformat(fecha) if fecha else hoy
+    d = Diezmo(
+        persona_id=persona_id,
+        monto=monto,
+        fecha=fecha_dt,
+        mes=fecha_dt.month,
+        anio=fecha_dt.year,
+        notas=observacion.strip(),
+    )
+    db.add(d)
+    db.commit()
+    return RedirectResponse(url=f"/finanzas/diezmos?mes={fecha_dt.month}&anio={fecha_dt.year}", status_code=303)
+
+
+@app.post("/finanzas/diezmos/{diezmo_id}/eliminar")
+async def diezmo_eliminar(request: Request, diezmo_id: int, db: Session = Depends(get_db)):
+    u, redir = require_roles(request, "admin", "tesorero")
+    if redir:
+        return redir
+    d = db.query(Diezmo).filter(Diezmo.id == diezmo_id).first()
+    mes, anio = (d.mes, d.anio) if d else (date.today().month, date.today().year)
+    if d:
+        db.delete(d)
+        db.commit()
+    return RedirectResponse(url=f"/finanzas/diezmos?mes={mes}&anio={anio}", status_code=303)
 

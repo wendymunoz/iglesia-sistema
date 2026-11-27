@@ -1,0 +1,124 @@
+{% extends "base.html" %}
+{% block title %}Diezmos{% endblock %}
+{% block content %}
+<div style="padding:32px;max-width:900px">
+
+  <div class="page-breadcrumb" style="margin-bottom:6px">Finanzas</div>
+  <div class="page-header" style="margin-bottom:20px">
+    <div>
+      <h1 class="page-title">🙏 Diezmos</h1>
+      <div style="font-size:13px;color:#8B7A5A;margin-top:4px">Registro mensual por persona</div>
+    </div>
+    <button onclick="document.getElementById('form-nuevo').style.display=document.getElementById('form-nuevo').style.display==='none'?'block':'none'" class="btn-gold">
+      + Registrar Diezmo
+    </button>
+  </div>
+
+  <!-- Selector mes/año -->
+  <div class="card" style="padding:16px;margin-bottom:20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <label class="field-label" style="margin:0">Período:</label>
+    <form method="get" style="display:flex;gap:8px;align-items:center">
+      <select name="mes" class="input-field" style="width:auto">
+        {% for m, nombre in [(1,"Enero"),(2,"Febrero"),(3,"Marzo"),(4,"Abril"),(5,"Mayo"),(6,"Junio"),
+                             (7,"Julio"),(8,"Agosto"),(9,"Septiembre"),(10,"Octubre"),(11,"Noviembre"),(12,"Diciembre")] %}
+        <option value="{{ m }}" {% if mes == m %}selected{% endif %}>{{ nombre }}</option>
+        {% endfor %}
+      </select>
+      <select name="anio" class="input-field" style="width:auto">
+        {% for a in range(2023, 2028) %}
+        <option value="{{ a }}" {% if anio == a %}selected{% endif %}>{{ a }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="btn-gold" style="padding:8px 16px">Ver</button>
+    </form>
+    {% if total > 0 %}
+    <div style="margin-left:auto;font-size:15px;font-weight:700;color:#16A34A">
+      Total: S/. {{ "%.2f"|format(total) }}
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- Formulario nuevo -->
+  <div id="form-nuevo" style="display:none;margin-bottom:20px">
+    <div class="card" style="padding:24px">
+      <h3 style="font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:0.8px;margin:0 0 16px">Registrar Diezmo</h3>
+      <form method="post" action="/finanzas/diezmos">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px">
+          <div style="grid-column:1/-1">
+            <label class="field-label">Persona</label>
+            <select name="persona_id" class="input-field" required>
+              <option value="">— Seleccionar persona —</option>
+              {% for p in personas %}
+              <option value="{{ p.id }}">{{ p.nombre_completo }}{% if p.dni %} ({{ p.dni }}){% endif %}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Monto (S/.)</label>
+            <input type="number" name="monto" min="0" step="0.01" class="input-field" placeholder="0.00" required/>
+          </div>
+          <div>
+            <label class="field-label">Fecha</label>
+            <input type="date" name="fecha" class="input-field" value="{{ today }}"/>
+          </div>
+          <div style="grid-column:1/-1">
+            <label class="field-label">Observación (opcional)</label>
+            <input type="text" name="observacion" class="input-field" placeholder="Notas adicionales"/>
+          </div>
+        </div>
+        <div style="display:flex;gap:10px">
+          <button type="submit" class="btn-gold">Guardar</button>
+          <button type="button" onclick="document.getElementById('form-nuevo').style.display='none'" class="btn-outline">Cancelar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Lista -->
+  {% if diezmos %}
+  <div class="card">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Fecha</th>
+          <th>Persona</th>
+          <th style="text-align:right">Monto</th>
+          <th>Observación</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in diezmos %}
+        <tr>
+          <td style="font-family:monospace;font-size:12px;color:#8B7A5A">{{ d.fecha.strftime("%d/%m/%Y") }}</td>
+          <td style="font-weight:600;color:#1A160E">{{ d.persona.nombre_completo if d.persona else "—" }}</td>
+          <td style="text-align:right;font-weight:700;color:#16A34A">S/. {{ "%.2f"|format(d.monto) }}</td>
+          <td style="font-size:12px;color:#8B7A5A">{{ d.notas or "—" }}</td>
+          <td>
+            <form method="post" action="/finanzas/diezmos/{{ d.id }}/eliminar"
+                  onsubmit="return confirm('¿Eliminar este registro?')">
+              <button type="submit" style="background:none;border:none;cursor:pointer;color:#DC2626;font-size:13px">🗑</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="card" style="padding:60px;text-align:center;color:#B8A888">
+    <div style="font-size:40px;margin-bottom:12px">🙏</div>
+    <div>No hay diezmos registrados para este período.</div>
+  </div>
+  {% endif %}
+
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+  const inp = document.querySelector('input[name="fecha"]');
+  if (inp && !inp.value) inp.value = new Date().toISOString().slice(0,10);
+});
+</script>
+{% endblock %}
