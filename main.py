@@ -1809,7 +1809,7 @@ async def pendiente_descartar(request: Request, pm_id: int, db: Session = Depend
 
 @app.get("/escuela/salones/{salon_id}/notas")
 async def notas_salon_get(request: Request, salon_id: int, mes: int = 1, db: Session = Depends(get_db)):
-    u, redir = require_roles(request, "maestro", "encargado_devocional")
+    u, redir = require_roles(request, "maestro", "admin")
     if redir:
         return redir
     salon = db.query(Salon).filter(Salon.id == salon_id).first()
@@ -1835,7 +1835,7 @@ async def notas_salon_get(request: Request, salon_id: int, mes: int = 1, db: Ses
 
 @app.post("/escuela/salones/{salon_id}/notas")
 async def notas_salon_post(request: Request, salon_id: int, db: Session = Depends(get_db)):
-    u, redir = require_roles(request, "maestro", "encargado_devocional")
+    u, redir = require_roles(request, "maestro", "admin")
     if redir:
         return redir
     form = await request.form()
