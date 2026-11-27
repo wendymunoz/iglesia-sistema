@@ -100,6 +100,18 @@ async def ensure_db(request, call_next):
     return await call_next(request)
 
 
+_PIN_EXEMPT = {"/cambiar-pin", "/login", "/logout"}
+
+@app.middleware("http")
+async def force_pin_change(request, call_next):
+    path = request.url.path
+    if not any(path == e or path.startswith("/static") or path.startswith("/api") for e in _PIN_EXEMPT):
+        u = request.session.get("usuario")
+        if u and u.get("debe_cambiar_pin"):
+            return RedirectResponse(url="/cambiar-pin", status_code=303)
+    return await call_next(request)
+
+
 
 
 @app.get("/seed-data")
@@ -899,7 +911,12 @@ async def mis_notas(request: Request, db: Session = Depends(get_db)):
     if not u:
         return redirect_login()
     persona = db.query(Persona).filter(Persona.dni == u["dni"]).first()
-    matriculas = db.query(Matricula).filter(Matricula.persona_id == persona.id).all() if persona else []
+    if not persona:
+        return templates.TemplateResponse(request, "escuela/mis_notas.html", ctx(
+            request, matriculas=[], saldo_fn=None,
+            error="No se encontró tu perfil. Contacta al administrador.",
+        ))
+    matriculas = db.query(Matricula).filter(Matricula.persona_id == persona.id).all()
     return templates.TemplateResponse(request, "escuela/mis_notas.html", ctx(
         request, matriculas=matriculas, saldo_fn=saldo_matricula,
     ))
@@ -1440,9 +1457,9 @@ async def culto_asistencia_post(request: Request, culto_id: int, db: Session = D
 
 @app.get("/g12")
 async def g12_arbol(request: Request, db: Session = Depends(get_db)):
-    u = check_auth(request)
-    if not u:
-        return redirect_login()
+    u, redir = require_roles(request, "lider_g1", "lider_g2")
+    if redir:
+        return redir
     return templates.TemplateResponse(request, "g12/arbol.html", ctx(request))
 
 
@@ -2061,6 +2078,7 @@ async def diezmos_post(
         return redir
     hoy = date.today()
     fecha_dt = date.fromisoformat(fecha) if fecha else hoy
+    registrador = db.query(Persona).filter(Persona.dni == u["dni"]).first()
     d = Diezmo(
         persona_id=persona_id,
         monto=monto,
@@ -2068,6 +2086,7 @@ async def diezmos_post(
         mes=fecha_dt.month,
         anio=fecha_dt.year,
         notas=observacion.strip(),
+        registrado_por_id=registrador.id if registrador else None,
     )
     db.add(d)
     db.commit()

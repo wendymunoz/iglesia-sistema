@@ -53,18 +53,17 @@
     <div class="card" style="padding:20px">
       <h3 style="font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:0.8px;margin:0 0 14px">Registrar Pago</h3>
       <form method="post" action="/escuela/matriculas/{{ m.id }}/abono">
+        {% if m.conceptos %}
         <div style="margin-bottom:12px">
           <label class="field-label">Concepto</label>
-          <select name="concepto_id" class="input-field">
-            {% if m.conceptos %}
+          <select name="notas" class="input-field">
+            <option value="">— Sin especificar —</option>
             {% for c in m.conceptos %}
-            <option value="{{ c.id }}">{{ c.concepto }} — S/. {{ "%.0f"|format(c.monto) }}</option>
+            <option value="{{ c.concepto }}">{{ c.concepto }} — S/. {{ "%.0f"|format(c.monto) }}</option>
             {% endfor %}
-            {% else %}
-            <option value="">Sin conceptos</option>
-            {% endif %}
           </select>
         </div>
+        {% endif %}
         <div style="margin-bottom:12px">
           <label class="field-label">Monto (S/.) <span style="color:#DC2626">*</span></label>
           <input type="number" name="monto" step="0.50" min="1" required class="input-field" placeholder="0.00"/>
