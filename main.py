@@ -315,36 +315,16 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
     if not u:
         return redirect_login()
 
+    roles = set(u.get("roles", []))
+    es_admin     = "admin" in roles
+    es_tesorero  = es_admin or "tesorero" in roles
+    es_maestro   = es_admin or "maestro" in roles or "encargado_devocional" in roles
+    es_lider     = es_admin or "lider_g1" in roles or "lider_g2" in roles or "encargado_encuentro" in roles
+
     hoy = date.today()
     primer_dia_mes = hoy.replace(day=1)
 
-    total_personas   = db.query(Persona).filter(Persona.activo == True).count()
-    total_matriculas = db.query(Matricula).filter(Matricula.estado == "activo").count()
-    total_celulas    = db.query(Celula).filter(Celula.activa == True).count()
-    cobrado_mes      = sum(a.monto for a in db.query(Abono).filter(Abono.fecha >= primer_dia_mes).all())
-    por_graduarse    = db.query(Matricula).filter(Matricula.estado == "por_graduarse").count()
-    ultimos_reportes = db.query(ReporteCelula).order_by(ReporteCelula.created_at.desc()).limit(5).all()
-    ultimos_abonos   = db.query(Abono).order_by(Abono.fecha.desc()).limit(5).all()
-
-    # Gráfico: nuevas personas por mes (últimos 6 meses)
-    seis_meses = hoy - timedelta(days=180)
-    personas_por_mes: dict[str, int] = {}
-    for p in db.query(Persona).filter(Persona.fecha_registro >= seis_meses).all():
-        k = p.fecha_registro.strftime("%b %Y") if p.fecha_registro else None
-        if k:
-            personas_por_mes[k] = personas_por_mes.get(k, 0) + 1
-
-    # Gráfico: distribución por etapa espiritual
-    etapas_count: dict[str, int] = {}
-    for e in db.query(ProcesoEspiritual).all():
-        etapas_count[e.etapa] = etapas_count.get(e.etapa, 0) + 1
-
-    # Gráfico: asistencia últimos 8 cultos
-    ultimos_cultos = db.query(Culto).order_by(Culto.fecha.desc()).limit(8).all()
-    cultos_labels = [f"{c.tipo[:3].title()} {c.fecha.strftime('%d/%m')}" for c in reversed(ultimos_cultos)]
-    cultos_asistencia = [len(c.asistencias) for c in reversed(ultimos_cultos)]
-
-    # Cumpleaños próximos 7 días
+    # ── Siempre: cumpleaños y próximos eventos ──────────────────────────────
     cumples_proximos = []
     for p in db.query(Persona).filter(Persona.activo == True, Persona.fecha_nacimiento != None).all():
         fn = p.fecha_nacimiento
@@ -361,28 +341,78 @@ async def dashboard(request: Request, db: Session = Depends(get_db)):
         if 0 <= dias <= 7:
             cumples_proximos.append({"persona": p, "dias": dias, "fecha": este_anio})
     cumples_proximos.sort(key=lambda x: x["dias"])
-
-    # Próximos eventos
     proximos_eventos = (
         db.query(Evento).filter(Evento.fecha_inicio >= hoy)
         .order_by(Evento.fecha_inicio).limit(4).all()
     )
 
+    # ── Admin/Tesorero: finanzas ─────────────────────────────────────────────
+    cobrado_mes    = None
+    ultimos_abonos = None
+    if es_tesorero:
+        cobrado_mes    = sum(a.monto for a in db.query(Abono).filter(Abono.fecha >= primer_dia_mes).all())
+        ultimos_abonos = db.query(Abono).order_by(Abono.fecha.desc()).limit(5).all()
+
+    # ── Admin/Maestro: escuela ───────────────────────────────────────────────
+    total_matriculas = None
+    por_graduarse    = None
+    if es_maestro:
+        total_matriculas = db.query(Matricula).filter(Matricula.estado == "activo").count()
+        por_graduarse    = db.query(Matricula).filter(Matricula.estado == "por_graduarse").count()
+
+    # ── Admin/Lider: células ─────────────────────────────────────────────────
+    total_celulas    = None
+    ultimos_reportes = None
+    if es_lider:
+        total_celulas    = db.query(Celula).filter(Celula.activa == True).count()
+        ultimos_reportes = db.query(ReporteCelula).order_by(ReporteCelula.created_at.desc()).limit(5).all()
+
+    # ── Solo Admin: estadísticas generales y gráficos ───────────────────────
+    total_personas   = None
+    personas_por_mes = "{}"
+    etapas_count     = "{}"
+    cultos_labels    = "[]"
+    cultos_asistencia = "[]"
+    if es_admin:
+        total_personas = db.query(Persona).filter(Persona.activo == True).count()
+        seis_meses = hoy - timedelta(days=180)
+        ppm: dict[str, int] = {}
+        for p in db.query(Persona).filter(Persona.fecha_registro >= seis_meses).all():
+            k = p.fecha_registro.strftime("%b %Y") if p.fecha_registro else None
+            if k:
+                ppm[k] = ppm.get(k, 0) + 1
+        personas_por_mes = json.dumps(ppm)
+        ec: dict[str, int] = {}
+        for e in db.query(ProcesoEspiritual).all():
+            ec[e.etapa] = ec.get(e.etapa, 0) + 1
+        etapas_count = json.dumps(ec)
+        ultimos_cultos = db.query(Culto).order_by(Culto.fecha.desc()).limit(8).all()
+        cultos_labels     = json.dumps([f"{c.tipo[:3].title()} {c.fecha.strftime('%d/%m')}" for c in reversed(ultimos_cultos)])
+        cultos_asistencia = json.dumps([len(c.asistencias) for c in reversed(ultimos_cultos)])
+
     return templates.TemplateResponse(request, "dashboard.html", ctx(
         request,
-        total_personas=total_personas,
-        total_matriculas=total_matriculas,
-        total_celulas=total_celulas,
-        cobrado_mes=cobrado_mes,
-        por_graduarse=por_graduarse,
-        ultimos_reportes=ultimos_reportes,
-        ultimos_abonos=ultimos_abonos,
-        personas_por_mes=json.dumps(personas_por_mes),
-        etapas_count=json.dumps(etapas_count),
-        cultos_labels=json.dumps(cultos_labels),
-        cultos_asistencia=json.dumps(cultos_asistencia),
+        # flags de rol para el template
+        es_admin=es_admin, es_tesorero=es_tesorero,
+        es_maestro=es_maestro, es_lider=es_lider,
+        # todos
         cumples_proximos=cumples_proximos,
         proximos_eventos=proximos_eventos,
+        # tesorero
+        cobrado_mes=cobrado_mes,
+        ultimos_abonos=ultimos_abonos,
+        # maestro
+        total_matriculas=total_matriculas,
+        por_graduarse=por_graduarse,
+        # lider
+        total_celulas=total_celulas,
+        ultimos_reportes=ultimos_reportes,
+        # admin
+        total_personas=total_personas,
+        personas_por_mes=personas_por_mes,
+        etapas_count=etapas_count,
+        cultos_labels=cultos_labels,
+        cultos_asistencia=cultos_asistencia,
     ))
 
 

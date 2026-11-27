@@ -1,91 +1,197 @@
 {% extends "base.html" %}
-{% block title %}Dashboard — Sistema Iglesia{% endblock %}
+{% block title %}Dashboard{% endblock %}
 {% block content %}
-<div style="padding:32px 32px 40px">
+<div style="padding:32px 32px 48px;max-width:1100px">
 
-  <!-- Header -->
   <div style="margin-bottom:28px">
     <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:#C9A227;margin-bottom:4px">Panel Principal</div>
-    <h1 style="font-size:26px;font-weight:800;color:#1A160E;margin:0">Dashboard</h1>
-    <p style="color:#8B7A5A;font-size:13px;margin:4px 0 0">Resumen general del sistema</p>
+    <h1 style="font-size:24px;font-weight:800;color:#1A160E;margin:0">Bienvenido, {{ session_user.nombre.split()[0] }}</h1>
   </div>
 
-  <!-- Stat cards -->
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:32px">
-    {% set stats = [
-      ("👥", "Personas", total_personas, "#C9A227", "#FFFBF0"),
-      ("🎓", "Matriculados", total_matriculas, "#16A34A", "#ECFDF5"),
-      ("🏠", "Reportes Célula", total_reportes, "#2563EB", "#EFF6FF"),
-      ("💰", "Ofrendas Hoy", total_ofrendas, "#DC2626", "#FEF2F2"),
-    ] %}
-    {% for icon, label, value, color, bg in stats %}
-    <div class="card" style="padding:20px">
-      <div style="display:flex;align-items:flex-start;justify-content:space-between">
-        <div>
-          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-bottom:6px">{{ label }}</div>
-          <div style="font-size:28px;font-weight:800;color:#1A160E">{{ value }}</div>
-        </div>
-        <div style="width:44px;height:44px;background:{{ bg }};border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:20px">{{ icon }}</div>
-      </div>
+  <!-- ── Tarjetas de resumen ── -->
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-bottom:28px">
+
+    {% if es_admin %}
+    <div class="card" style="padding:18px">
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-bottom:6px">Personas activas</div>
+      <div style="font-size:28px;font-weight:800;color:#C9A227">{{ total_personas }}</div>
     </div>
-    {% endfor %}
+    {% endif %}
+
+    {% if es_maestro %}
+    <div class="card" style="padding:18px">
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-bottom:6px">Matriculados activos</div>
+      <div style="font-size:28px;font-weight:800;color:#16A34A">{{ total_matriculas }}</div>
+    </div>
+    <div class="card" style="padding:18px">
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-bottom:6px">Por graduarse</div>
+      <div style="font-size:28px;font-weight:800;color:#C9A227">{{ por_graduarse }}</div>
+    </div>
+    {% endif %}
+
+    {% if es_lider %}
+    <div class="card" style="padding:18px">
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-bottom:6px">Células activas</div>
+      <div style="font-size:28px;font-weight:800;color:#2563EB">{{ total_celulas }}</div>
+    </div>
+    {% endif %}
+
+    {% if es_tesorero %}
+    <div class="card" style="padding:18px">
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-bottom:6px">Cobrado este mes</div>
+      <div style="font-size:24px;font-weight:800;color:#16A34A">S/. {{ "%.0f"|format(cobrado_mes) }}</div>
+    </div>
+    {% endif %}
+
+    {% if cumples_proximos %}
+    <div class="card" style="padding:18px">
+      <div style="font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-bottom:6px">Cumpleaños esta semana</div>
+      <div style="font-size:28px;font-weight:800;color:#DC2626">{{ cumples_proximos|length }}</div>
+    </div>
+    {% endif %}
   </div>
 
-  <!-- Two columns -->
+  <!-- ── Contenido principal por rol ── -->
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px">
 
-    <!-- Recent cell reports -->
+    <!-- TESORERO: últimos abonos -->
+    {% if es_tesorero and ultimos_abonos %}
     <div class="card" style="padding:24px">
       <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
-        <h3 style="font-size:15px;font-weight:700;color:#1A160E;margin:0">Últimos Reportes Célula</h3>
-        <a href="/celulas" style="font-size:12px;color:#C9A227;font-weight:600;text-decoration:none">Ver todos →</a>
-      </div>
-      {% if ultimos_reportes %}
-      <div>
-        {% for r in ultimos_reportes %}
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #F0EBE0">
-          <div>
-            <div style="font-size:13px;font-weight:600;color:#1A160E">{{ r.celula.nombre_casa if r.celula else "Célula" }}</div>
-            <div style="font-size:11px;color:#8B7A5A">{{ r.fecha.strftime("%d %b %Y") if r.fecha else "" }} · {{ r.total_asistentes }} asistentes</div>
-          </div>
-          {% if r.ofrenda and r.ofrenda > 0 %}
-          <span class="badge badge-green">S/. {{ "%.0f"|format(r.ofrenda) }}</span>
-          {% endif %}
-        </div>
-        {% endfor %}
-      </div>
-      {% else %}
-      <div style="text-align:center;padding:32px 0;color:#B8A888;font-size:13px">
-        Aún no hay reportes registrados
-      </div>
-      {% endif %}
-    </div>
-
-    <!-- Recent payments -->
-    <div class="card" style="padding:24px">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
-        <h3 style="font-size:15px;font-weight:700;color:#1A160E;margin:0">Últimos Pagos Escuela</h3>
+        <h3 style="font-size:14px;font-weight:700;color:#1A160E;margin:0">Últimos Pagos Escuela</h3>
         <a href="/escuela" style="font-size:12px;color:#C9A227;font-weight:600;text-decoration:none">Ver escuela →</a>
       </div>
-      {% if ultimos_pagos %}
-      <div>
-        {% for a in ultimos_pagos %}
-        <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #F0EBE0">
-          <div>
-            <div style="font-size:13px;font-weight:600;color:#1A160E">{{ a.matricula.persona.nombre_completo }}</div>
-            <div style="font-size:11px;color:#8B7A5A">{{ a.notas or "" }} · {{ a.fecha.strftime("%d %b") if a.fecha else "" }}</div>
+      {% for a in ultimos_abonos %}
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #F0EBE0">
+        <div>
+          <div style="font-size:13px;font-weight:600;color:#1A160E">
+            {{ a.matricula.persona.nombre_completo if a.matricula and a.matricula.persona else "—" }}
           </div>
-          <span class="badge badge-gold">S/. {{ "%.0f"|format(a.monto) }}</span>
+          <div style="font-size:11px;color:#8B7A5A">{{ a.notas or "" }}{% if a.fecha %} · {{ a.fecha.strftime("%d/%m") }}{% endif %}</div>
         </div>
-        {% endfor %}
+        <span class="badge badge-gold">S/. {{ "%.0f"|format(a.monto) }}</span>
       </div>
-      {% else %}
-      <div style="text-align:center;padding:32px 0;color:#B8A888;font-size:13px">
-        Aún no hay pagos registrados
-      </div>
-      {% endif %}
+      {% endfor %}
     </div>
+    {% endif %}
+
+    <!-- LIDER: últimos reportes de célula -->
+    {% if es_lider and ultimos_reportes %}
+    <div class="card" style="padding:24px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+        <h3 style="font-size:14px;font-weight:700;color:#1A160E;margin:0">Últimos Reportes Célula</h3>
+        <a href="/celulas" style="font-size:12px;color:#C9A227;font-weight:600;text-decoration:none">Ver todos →</a>
+      </div>
+      {% for r in ultimos_reportes %}
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #F0EBE0">
+        <div>
+          <div style="font-size:13px;font-weight:600;color:#1A160E">{{ r.celula.nombre_casa if r.celula else "Célula" }}</div>
+          <div style="font-size:11px;color:#8B7A5A">{% if r.fecha %}{{ r.fecha.strftime("%d %b") }}{% endif %} · {{ r.total_asistentes }} asistentes</div>
+        </div>
+        {% if r.ofrenda and r.ofrenda > 0 %}
+        <span class="badge badge-green">S/. {{ "%.0f"|format(r.ofrenda) }}</span>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- TODOS: Próximos eventos -->
+    {% if proximos_eventos %}
+    <div class="card" style="padding:24px">
+      <div style="margin-bottom:16px">
+        <h3 style="font-size:14px;font-weight:700;color:#1A160E;margin:0">Próximos Eventos</h3>
+      </div>
+      {% for ev in proximos_eventos %}
+      <div style="display:flex;align-items:flex-start;gap:12px;padding:9px 0;border-bottom:1px solid #F0EBE0">
+        <div style="background:#FFFBF0;border:1px solid #E8D5A0;border-radius:8px;padding:6px 10px;text-align:center;min-width:46px">
+          <div style="font-size:16px;font-weight:800;color:#C9A227;line-height:1">{{ ev.fecha_inicio.strftime("%d") }}</div>
+          <div style="font-size:9px;color:#8B7A5A;text-transform:uppercase;letter-spacing:0.5px">{{ ev.fecha_inicio.strftime("%b") }}</div>
+        </div>
+        <div>
+          <div style="font-size:13px;font-weight:600;color:#1A160E">{{ ev.titulo }}</div>
+          {% if ev.lugar %}<div style="font-size:11px;color:#8B7A5A">{{ ev.lugar }}</div>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- TODOS: Cumpleaños próximos -->
+    {% if cumples_proximos %}
+    <div class="card" style="padding:24px">
+      <div style="margin-bottom:16px">
+        <h3 style="font-size:14px;font-weight:700;color:#1A160E;margin:0">🎂 Cumpleaños esta semana</h3>
+      </div>
+      {% for c in cumples_proximos %}
+      <div style="display:flex;align-items:center;justify-content:space-between;padding:9px 0;border-bottom:1px solid #F0EBE0">
+        <div style="font-size:13px;font-weight:600;color:#1A160E">{{ c.persona.nombre_completo }}</div>
+        <span class="badge {% if c.dias == 0 %}badge-red{% else %}badge-gold{% endif %}">
+          {% if c.dias == 0 %}¡Hoy!{% else %}en {{ c.dias }} día{{ "s" if c.dias > 1 else "" }}{% endif %}
+        </span>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    <!-- Sin contenido para feligrés -->
+    {% if not es_admin and not es_tesorero and not es_maestro and not es_lider and not proximos_eventos and not cumples_proximos %}
+    <div class="card" style="grid-column:1/-1;padding:60px;text-align:center">
+      <div style="font-size:48px;margin-bottom:12px">✝️</div>
+      <div style="font-size:16px;font-weight:600;color:#8B7A5A">Bienvenido al Sistema Iglesia</div>
+      <div style="font-size:13px;color:#B8A888;margin-top:6px">Usa el menú lateral para navegar a tus secciones.</div>
+    </div>
+    {% endif %}
 
   </div>
+
+  <!-- ADMIN: Gráficos -->
+  {% if es_admin %}
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:20px">
+    <div class="card" style="padding:24px">
+      <h3 style="font-size:14px;font-weight:700;color:#1A160E;margin:0 0 16px">Nuevos miembros (6 meses)</h3>
+      <canvas id="chartPersonas" height="160"></canvas>
+    </div>
+    <div class="card" style="padding:24px">
+      <h3 style="font-size:14px;font-weight:700;color:#1A160E;margin:0 0 16px">Etapas espirituales</h3>
+      <canvas id="chartEtapas" height="160"></canvas>
+    </div>
+  </div>
+  {% endif %}
+
 </div>
+{% endblock %}
+{% block extra_js %}
+{% if es_admin %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+(function() {
+  const personas_por_mes = {{ personas_por_mes|safe }};
+  const etapas_count = {{ etapas_count|safe }};
+  const gold = '#C9A227';
+  const labels_e = { visitante:'Visitante', nivel_1:'Nivel 1', nivel_2:'Nivel 2',
+    pre_encuentro:'Pre-Encuentro', post_encuentro:'Post-Encuentro',
+    discipulo:'Discípulo', lider:'Líder' };
+
+  new Chart(document.getElementById('chartPersonas'), {
+    type: 'bar',
+    data: { labels: Object.keys(personas_por_mes), datasets: [{
+      data: Object.values(personas_por_mes),
+      backgroundColor: gold + '99', borderColor: gold, borderWidth: 2, borderRadius: 6,
+    }]},
+    options: { plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+  });
+
+  new Chart(document.getElementById('chartEtapas'), {
+    type: 'doughnut',
+    data: { labels: Object.keys(etapas_count).map(k => labels_e[k] || k),
+      datasets: [{ data: Object.values(etapas_count),
+        backgroundColor: ['#C9A227','#16A34A','#2563EB','#DC2626','#9333EA','#EA580C','#0891B2'],
+        borderWidth: 2, borderColor: '#fff',
+      }]},
+    options: { plugins: { legend: { position: 'right', labels: { font: { size: 11 } } } }, cutout: '65%' }
+  });
+})();
+</script>
+{% endif %}
 {% endblock %}
