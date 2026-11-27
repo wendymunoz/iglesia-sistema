@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Mis Notas{% endblock %}
 {% block content %}
-<div style="padding:32px;max-width:700px">
+<div style="padding:32px;max-width:760px">
 
   <div class="page-breadcrumb" style="margin-bottom:6px">Mi Cuenta</div>
   <h1 class="page-title" style="margin-bottom:28px">Mis Notas</h1>
@@ -9,51 +9,136 @@
   {% if matriculas %}
   {% for m in matriculas %}
   <div class="card" style="padding:24px;margin-bottom:20px">
-    <!-- Salon header -->
+
+    <!-- Encabezado salón -->
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;padding-bottom:16px;border-bottom:2px solid #F0EBE0">
       <div>
         <div style="font-size:16px;font-weight:700;color:#1A160E">{{ m.salon.nombre }}</div>
-        <div style="font-size:12px;color:#8B7A5A">Nivel {{ m.salon.nivel }} · {{ m.salon.turno }}</div>
+        <div style="font-size:12px;color:#8B7A5A">Nivel {{ m.salon.nivel }}{% if m.salon.turno %} · {{ m.salon.turno }}{% endif %}</div>
       </div>
-      <span class="badge {% if m.estado == 'activa' %}badge-green{% elif m.estado == 'graduada' %}badge-gold{% else %}badge-gray{% endif %}">
+      <span class="badge {% if m.estado == 'activo' %}badge-green{% elif m.estado == 'graduado' %}badge-gold{% else %}badge-gray{% endif %}">
         {{ m.estado.title() }}
       </span>
     </div>
 
-    <!-- Grades -->
-    {% if m.nota %}
-    {% set n = m.nota %}
-    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
-      {% for campo, label in [("asistencia","Asistencia"),("uniforme","Uniforme"),("devocional","Devocional"),("examen_oral","Ev. Oral"),("control_libro","Ctrl. Libro"),("examenes_mensuales","Exámenes"),("exposicion","Exposición"),("trabajo_final","Trab. Final")] %}
-      {% set val = n|attr(campo) %}
-      <div style="text-align:center;background:#FAFAF8;border-radius:10px;padding:12px">
-        <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-bottom:4px">{{ label }}</div>
-        <div style="font-size:20px;font-weight:800;color:{% if val is not none and val >= 11 %}#16A34A{% elif val is not none %}#DC2626{% else %}#B8A888{% endif %}">
-          {{ "%.0f"|format(val) if val is not none else "—" }}
+    <!-- ─── Sistema NUEVO: Notas por semana ─── -->
+    {% if m.notas_semana or m.examenes_mes %}
+    <div style="margin-bottom:20px">
+      <div style="font-size:11px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:1px;margin-bottom:12px">📝 Notas por mes y semana</div>
+      {% for mes_num in [1,2,3,4] %}
+      {% set notas_mes = m.notas_semana | selectattr("mes", "eq", mes_num) | list %}
+      {% set examen_mes = m.examenes_mes | selectattr("mes", "eq", mes_num) | list | first if m.examenes_mes | selectattr("mes", "eq", mes_num) | list else none %}
+      {% if notas_mes or examen_mes %}
+      <div style="margin-bottom:14px">
+        <div style="font-size:12px;font-weight:700;color:#5A4E38;margin-bottom:6px;padding:4px 8px;background:#F7F5F0;border-radius:6px;display:inline-block">Mes {{ mes_num }}</div>
+        <div style="overflow-x:auto">
+        <table style="width:100%;border-collapse:collapse;font-size:12px">
+          <thead>
+            <tr style="background:#FAFAF8;color:#8B7A5A">
+              <th style="padding:6px 8px;text-align:left;border-bottom:1px solid #E5E0D5">Semana</th>
+              <th style="padding:6px 8px;text-align:center;border-bottom:1px solid #E5E0D5">Asist.</th>
+              <th style="padding:6px 8px;text-align:center;border-bottom:1px solid #E5E0D5">Unif.</th>
+              <th style="padding:6px 8px;text-align:center;border-bottom:1px solid #E5E0D5">Eva. Oral</th>
+              <th style="padding:6px 8px;text-align:center;border-bottom:1px solid #E5E0D5">Ctrl. Lib.</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for sem_num in [1,2,3,4] %}
+            {% set ns = notas_mes | selectattr("semana", "eq", sem_num) | list | first if notas_mes | selectattr("semana", "eq", sem_num) | list else none %}
+            {% if ns %}
+            <tr>
+              <td style="padding:5px 8px;border-bottom:1px solid #F0EBE0;color:#5A4E38;font-weight:600">Semana {{ sem_num }}</td>
+              {% for val in [ns.asistencia, ns.uniforme, ns.eva_oral, ns.control_libro] %}
+              <td style="padding:5px 8px;text-align:center;border-bottom:1px solid #F0EBE0;font-weight:700;color:{% if val is not none and val >= 11 %}#16A34A{% elif val is not none %}#DC2626{% else %}#B8A888{% endif %}">
+                {{ "%.0f"|format(val) if val is not none else "—" }}
+              </td>
+              {% endfor %}
+            </tr>
+            {% endif %}
+            {% endfor %}
+          </tbody>
+        </table>
         </div>
+        {% if examen_mes %}
+        <div style="display:flex;gap:12px;margin-top:8px;flex-wrap:wrap">
+          <div style="background:#FFFBF0;border:1px solid #E8D5A0;border-radius:8px;padding:8px 16px;display:flex;align-items:center;gap:8px">
+            <span style="font-size:11px;color:#8B7A5A;text-transform:uppercase;letter-spacing:0.5px">Examen</span>
+            <span style="font-size:18px;font-weight:800;color:{% if examen_mes.nota is not none and examen_mes.nota >= 11 %}#16A34A{% elif examen_mes.nota is not none %}#DC2626{% else %}#B8A888{% endif %}">
+              {{ "%.0f"|format(examen_mes.nota) if examen_mes.nota is not none else "—" }}
+            </span>
+          </div>
+          {% if examen_mes.exposicion is not none %}
+          <div style="background:#FFFBF0;border:1px solid #E8D5A0;border-radius:8px;padding:8px 16px;display:flex;align-items:center;gap:8px">
+            <span style="font-size:11px;color:#8B7A5A;text-transform:uppercase;letter-spacing:0.5px">Exposición</span>
+            <span style="font-size:18px;font-weight:800;color:{% if examen_mes.exposicion >= 11 %}#16A34A{% else %}#DC2626{% endif %}">
+              {{ "%.0f"|format(examen_mes.exposicion) }}
+            </span>
+          </div>
+          {% endif %}
+        </div>
+        {% endif %}
       </div>
+      {% endif %}
       {% endfor %}
     </div>
+    {% endif %}
 
-    {% if n.nota_final is not none %}
-    <div style="background:linear-gradient(135deg,#FFFBF0,#FDF3D0);border:1px solid #E8D5A0;border-radius:12px;padding:16px;display:flex;align-items:center;justify-content:space-between">
-      <span style="font-size:14px;font-weight:700;color:#7A5F0A">Promedio Final</span>
-      <span style="font-size:28px;font-weight:800;color:{% if n.nota_final >= 11 %}#16A34A{% else %}#DC2626{% endif %}">
-        {{ "%.1f"|format(n.nota_final) }}
-        <span style="font-size:14px;font-weight:500;color:{% if n.nota_final >= 11 %}#16A34A{% else %}#DC2626{% endif %}">
-          / 20 — {% if n.nota_final >= 11 %}APROBADO{% else %}DESAPROBADO{% endif %}
-        </span>
-      </span>
+    <!-- ─── Devocional ─── -->
+    {% if m.devocionales %}
+    {% set devocionales_sorted = m.devocionales | sort(attribute="fecha") %}
+    <div style="margin-bottom:20px">
+      <div style="font-size:11px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">📖 Devocional</div>
+      <div style="display:flex;flex-wrap:wrap;gap:6px">
+        {% for rd in devocionales_sorted %}
+        {% if rd.trajo and rd.completo %}{% set nota_dev = 20 %}{% set color_dev = "#16A34A" %}
+        {% elif rd.trajo %}{% set nota_dev = 10 %}{% set color_dev = "#C9A227" %}
+        {% else %}{% set nota_dev = 0 %}{% set color_dev = "#DC2626" %}{% endif %}
+        <div style="text-align:center;background:#FAFAF8;border:1px solid #E5E0D5;border-radius:8px;padding:6px 10px;min-width:70px">
+          <div style="font-size:10px;color:#8B7A5A">{{ rd.fecha.strftime("%d/%m") }}</div>
+          <div style="font-size:16px;font-weight:800;color:{{ color_dev }}">{{ nota_dev }}</div>
+        </div>
+        {% endfor %}
+      </div>
     </div>
     {% endif %}
-    {% else %}
-    <div style="text-align:center;padding:32px;color:#B8A888;font-size:13px">
-      Las notas aún no han sido registradas
+
+    <!-- ─── Notas legacy (si existen) ─── -->
+    {% if m.nota %}
+    {% set n = m.nota %}
+    {% set tiene_legacy = n.asistencia is not none or n.uniforme is not none or n.examen_oral is not none %}
+    {% if tiene_legacy %}
+    <div style="margin-bottom:16px">
+      <div style="font-size:11px;font-weight:700;color:#8B7A5A;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">📋 Calificaciones globales</div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
+        {% for campo, label in [("asistencia","Asistencia"),("uniforme","Uniforme"),("devocional","Devocional"),("examen_oral","Ev. Oral"),("control_libro","Ctrl. Libro"),("examenes_mensuales","Exámenes"),("exposicion","Exposición"),("trabajo_final","T. Final")] %}
+        {% set val = n|attr(campo) %}
+        {% if val is not none %}
+        <div style="text-align:center;background:#FAFAF8;border-radius:10px;padding:10px">
+          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-bottom:4px">{{ label }}</div>
+          <div style="font-size:18px;font-weight:800;color:{% if val >= 11 %}#16A34A{% else %}#DC2626{% endif %}">{{ "%.0f"|format(val) }}</div>
+        </div>
+        {% endif %}
+        {% endfor %}
+      </div>
+      {% if n.nota_final is not none %}
+      <div style="background:linear-gradient(135deg,#FFFBF0,#FDF3D0);border:1px solid #E8D5A0;border-radius:12px;padding:14px;display:flex;align-items:center;justify-content:space-between;margin-top:12px">
+        <span style="font-size:14px;font-weight:700;color:#7A5F0A">Promedio Final</span>
+        <span style="font-size:26px;font-weight:800;color:{% if n.nota_final >= 11 %}#16A34A{% else %}#DC2626{% endif %}">
+          {{ "%.1f"|format(n.nota_final) }}
+          <span style="font-size:13px;font-weight:500"> / 20 — {% if n.nota_final >= 11 %}APROBADO{% else %}DESAPROBADO{% endif %}</span>
+        </span>
+      </div>
+      {% endif %}
     </div>
+    {% endif %}
+    {% endif %}
+
+    {% if not m.notas_semana and not m.examenes_mes and (not m.nota or (m.nota.asistencia is none and m.nota.uniforme is none)) %}
+    <div style="text-align:center;padding:28px;color:#B8A888;font-size:13px">Las notas aún no han sido registradas</div>
     {% endif %}
 
     <!-- Balance -->
-    <div style="display:flex;align-items:center;justify-content:space-between;margin-top:16px;padding-top:16px;border-top:1px solid #F0EBE0">
+    <div style="display:flex;align-items:center;justify-content:space-between;padding-top:14px;border-top:1px solid #F0EBE0">
       <span style="font-size:13px;color:#8B7A5A">Saldo pendiente</span>
       {% if saldo_fn %}
       {% set saldo = saldo_fn(m) %}

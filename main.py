@@ -1621,6 +1621,63 @@ async def export_ofrendas(request: Request, db: Session = Depends(get_db)):
     return _xlsx_response(wb, "ofrendas.xlsx")
 
 
+@app.get("/export/notas/{salon_id}")
+async def export_notas_salon(request: Request, salon_id: int, db: Session = Depends(get_db)):
+    u, redir = require_roles(request, "maestro", "admin")
+    if redir:
+        return redir
+    salon = db.query(Salon).filter(Salon.id == salon_id).first()
+    if not salon:
+        return RedirectResponse(url="/escuela", status_code=303)
+    matriculas = db.query(Matricula).filter(
+        Matricula.salon_id == salon_id
+    ).order_by(Matricula.id).all()
+    wb = openpyxl.Workbook()
+    for mes_num in [1, 2, 3, 4]:
+        ws = wb.create_sheet(f"Mes {mes_num}")
+        header = ["Alumno", "DNI"]
+        for s in [1, 2, 3, 4]:
+            header += [f"S{s}-Asist", f"S{s}-Unif", f"S{s}-Oral", f"S{s}-Libro"]
+        header += ["Examen"]
+        if mes_num == 4:
+            header += ["Exposición"]
+        ws.append(header)
+        for m in matriculas:
+            row = [m.persona.nombre_completo if m.persona else "", m.persona.dni if m.persona else ""]
+            nsmap = {ns.semana: ns for ns in m.notas_semana if ns.mes == mes_num}
+            for s in [1, 2, 3, 4]:
+                ns = nsmap.get(s)
+                row += [
+                    ns.asistencia if ns and ns.asistencia is not None else "",
+                    ns.uniforme if ns and ns.uniforme is not None else "",
+                    ns.eva_oral if ns and ns.eva_oral is not None else "",
+                    ns.control_libro if ns and ns.control_libro is not None else "",
+                ]
+            em = next((e for e in m.examenes_mes if e.mes == mes_num), None)
+            row += [em.nota if em and em.nota is not None else ""]
+            if mes_num == 4:
+                row += [em.exposicion if em and em.exposicion is not None else ""]
+            ws.append(row)
+    ws_dev = wb.create_sheet("Devocional")
+    ws_dev.append(["Alumno", "DNI", "Fecha", "Mes", "Semana", "Trajo", "Completo", "Nota"])
+    for m in matriculas:
+        for rd in sorted(m.devocionales, key=lambda x: x.fecha):
+            nota_dev = 20 if rd.trajo and rd.completo else (10 if rd.trajo else 0)
+            ws_dev.append([
+                m.persona.nombre_completo if m.persona else "",
+                m.persona.dni if m.persona else "",
+                rd.fecha.strftime("%d/%m/%Y"),
+                rd.mes, rd.semana,
+                "Sí" if rd.trajo else "No",
+                "Sí" if rd.completo else "No",
+                nota_dev,
+            ])
+    if "Sheet" in wb.sheetnames:
+        del wb["Sheet"]
+    nombre_archivo = f"notas_{salon.nombre.replace(' ', '_')}.xlsx"
+    return _xlsx_response(wb, nombre_archivo)
+
+
 @app.get("/export/escuela")
 async def export_escuela(request: Request, db: Session = Depends(get_db)):
     u, redir = require_admin(request)
@@ -1968,11 +2025,14 @@ async def diezmos_get(request: Request, mes: int = 0, anio: int = 0, db: Session
     diezmos = db.query(Diezmo).filter(Diezmo.mes == mes, Diezmo.anio == anio).order_by(Diezmo.fecha.desc()).all()
     personas = db.query(Persona).filter(Persona.activo == True).order_by(Persona.nombre).all()
     total = sum(d.monto for d in diezmos)
+    diezmantes_ids = {d.persona_id for d in diezmos}
+    no_diezmantes = [p for p in personas if p.id not in diezmantes_ids]
     return templates.TemplateResponse("finanzas/diezmos.html", {
         "request": request, "session_user": u,
         "diezmos": diezmos, "personas": personas,
         "mes": mes, "anio": anio, "total": total,
         "today": hoy.isoformat(),
+        "no_diezmantes": no_diezmantes,
     })
 
 

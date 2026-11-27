@@ -112,6 +112,22 @@
   </div>
   {% endif %}
 
+  <!-- No diezmantes este mes -->
+  {% if no_diezmantes %}
+  <div class="card" style="padding:24px;margin-top:20px">
+    <h3 style="font-size:13px;font-weight:700;color:#DC2626;text-transform:uppercase;letter-spacing:0.8px;margin:0 0 14px">
+      ⚠️ Sin diezmo registrado este período ({{ no_diezmantes|length }})
+    </h3>
+    <div style="display:flex;flex-wrap:wrap;gap:8px">
+      {% for p in no_diezmantes %}
+      <span style="background:#FEF2F2;border:1px solid #FECACA;border-radius:20px;padding:4px 12px;font-size:12px;color:#991B1B;font-weight:600">
+        {{ p.nombre_completo }}
+      </span>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+
 </div>
 {% endblock %}
 {% block extra_js %}
