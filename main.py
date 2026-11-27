@@ -678,7 +678,7 @@ async def persona_toggle(request: Request, persona_id: int, db: Session = Depend
 
 @app.get("/escuela")
 async def escuela(request: Request, db: Session = Depends(get_db)):
-    u, redir = require_roles(request, "maestro")
+    u, redir = require_roles(request, "maestro", "encargado_devocional")
     if redir:
         return redir
     salones = db.query(Salon).order_by(Salon.activo.desc(), Salon.nivel).all()

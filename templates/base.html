@@ -132,11 +132,9 @@
 
       {% if "admin" in session_user.roles or "maestro" in session_user.roles or "encargado_devocional" in session_user.roles %}
       <div class="sidebar-section">Escuela</div>
-      {% if "admin" in session_user.roles or "maestro" in session_user.roles %}
       <a href="/escuela" class="nav-link">
         <span class="icon">🎓</span> Salones
       </a>
-      {% endif %}
       <a href="/mis-notas" class="nav-link">
         <span class="icon">📝</span> Mis Notas
       </a>

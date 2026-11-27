@@ -45,8 +45,8 @@
         {% for r in ultimos_reportes %}
         <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #F0EBE0">
           <div>
-            <div style="font-size:13px;font-weight:600;color:#1A160E">{{ r.celula.nombre if r.celula else "Célula" }}</div>
-            <div style="font-size:11px;color:#8B7A5A">{{ r.fecha_reunion.strftime("%d %b %Y") if r.fecha_reunion else "" }} · {{ r.total_asistentes }} asistentes</div>
+            <div style="font-size:13px;font-weight:600;color:#1A160E">{{ r.celula.nombre_casa if r.celula else "Célula" }}</div>
+            <div style="font-size:11px;color:#8B7A5A">{{ r.fecha.strftime("%d %b %Y") if r.fecha else "" }} · {{ r.total_asistentes }} asistentes</div>
           </div>
           {% if r.ofrenda and r.ofrenda > 0 %}
           <span class="badge badge-green">S/. {{ "%.0f"|format(r.ofrenda) }}</span>
@@ -73,7 +73,7 @@
         <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid #F0EBE0">
           <div>
             <div style="font-size:13px;font-weight:600;color:#1A160E">{{ a.matricula.persona.nombre_completo }}</div>
-            <div style="font-size:11px;color:#8B7A5A">{{ a.concepto.nombre if a.concepto else "" }} · {{ a.fecha.strftime("%d %b") if a.fecha else "" }}</div>
+            <div style="font-size:11px;color:#8B7A5A">{{ a.notas or "" }} · {{ a.fecha.strftime("%d %b") if a.fecha else "" }}</div>
           </div>
           <span class="badge badge-gold">S/. {{ "%.0f"|format(a.monto) }}</span>
         </div>

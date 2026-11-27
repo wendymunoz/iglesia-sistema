@@ -29,7 +29,7 @@
 
   <!-- Balance cards -->
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px">
-    {% set total_costo = m.conceptos_pago|sum(attribute='monto') if m.conceptos_pago else 0 %}
+    {% set total_costo = m.conceptos|sum(attribute='monto') if m.conceptos else 0 %}
     {% set total_pagado = m.abonos|sum(attribute='monto') if m.abonos else 0 %}
     <div class="card" style="padding:18px;text-align:center">
       <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-bottom:6px">Costo Total</div>
@@ -56,8 +56,8 @@
         <div style="margin-bottom:12px">
           <label class="field-label">Concepto</label>
           <select name="concepto_id" class="input-field">
-            {% if m.conceptos_pago %}
-            {% for c in m.conceptos_pago %}
+            {% if m.conceptos %}
+            {% for c in m.conceptos %}
             <option value="{{ c.id }}">{{ c.concepto }} — S/. {{ "%.0f"|format(c.monto) }}</option>
             {% endfor %}
             {% else %}

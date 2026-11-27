@@ -24,11 +24,12 @@
     {% if m.nota %}
     {% set n = m.nota %}
     <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
-      {% for campo, label in [("bimestre1","1er Bim"),("bimestre2","2do Bim"),("bimestre3","3er Bim"),("bimestre4","4to Bim"),("examen_parcial","Parcial"),("examen_final","Final"),("promedio_practicas","Prácticas"),("asistencia","Asistencia")] %}
+      {% for campo, label in [("asistencia","Asistencia"),("uniforme","Uniforme"),("devocional","Devocional"),("examen_oral","Ev. Oral"),("control_libro","Ctrl. Libro"),("examenes_mensuales","Exámenes"),("exposicion","Exposición"),("trabajo_final","Trab. Final")] %}
+      {% set val = n|attr(campo) %}
       <div style="text-align:center;background:#FAFAF8;border-radius:10px;padding:12px">
         <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-bottom:4px">{{ label }}</div>
-        <div style="font-size:20px;font-weight:800;color:{% if n[campo] is not none and n[campo] >= 11 %}#16A34A{% elif n[campo] is not none %}#DC2626{% else %}#B8A888{% endif %}">
-          {{ "%.0f"|format(n[campo]) if n[campo] is not none else "—" }}
+        <div style="font-size:20px;font-weight:800;color:{% if val is not none and val >= 11 %}#16A34A{% elif val is not none %}#DC2626{% else %}#B8A888{% endif %}">
+          {{ "%.0f"|format(val) if val is not none else "—" }}
         </div>
       </div>
       {% endfor %}
