@@ -15,10 +15,13 @@
     </div>
     {% if "admin" in session_user.roles or "maestro" in session_user.roles or "encargado_devocional" in session_user.roles %}
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      {% if "admin" in session_user.roles %}
+      {% if "admin" in session_user.roles or "maestro" in session_user.roles %}
       <button onclick="document.getElementById('form-matricular').style.display=document.getElementById('form-matricular').style.display==='none'?'block':'none'" class="btn-gold">
         + Matricular Estudiante
       </button>
+      {% endif %}
+      {% if "admin" in session_user.roles %}
+      <button onclick="document.getElementById('form-editar-salon').style.display=document.getElementById('form-editar-salon').style.display==='none'?'block':'none'" class="btn-outline">✏️ Editar salón</button>
       {% endif %}
       {% if "admin" in session_user.roles or "maestro" in session_user.roles %}
       <a href="/escuela/salones/{{ salon.id }}/notas" class="btn-outline" style="text-decoration:none;display:inline-flex;align-items:center;gap:6px">📝 Notas</a>
@@ -29,22 +32,68 @@
     {% endif %}
   </div>
 
-  {% if msg %}
-  <div class="alert-gold" style="margin-bottom:16px"><span>✅</span><span style="font-size:13px;color:#7A5F0A">{{ msg }}</span></div>
-  {% endif %}
-  {% if error %}
-  <div class="alert-red" style="margin-bottom:16px">⚠️ {{ error }}</div>
+
+
+  {% if "admin" in session_user.roles %}
+  <div id="form-editar-salon" style="display:none;margin-bottom:20px">
+    <div class="card" style="padding:20px">
+      <h3 style="font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:0.8px;margin:0 0 14px">Editar Salón</h3>
+      <form method="post" action="/escuela/salones/{{ salon.id }}/editar">
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:12px">
+          <div style="grid-column:1/-1">
+            <label class="field-label">Nombre</label>
+            <input type="text" name="nombre" value="{{ salon.nombre }}" required class="input-field"/>
+          </div>
+          <div>
+            <label class="field-label">Nivel</label>
+            <select name="nivel" class="input-field">
+              {% for n in range(1,7) %}<option value="{{ n }}" {% if salon.nivel == n %}selected{% endif %}>Nivel {{ n }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Turno</label>
+            <select name="turno" class="input-field">
+              {% for t in ["mañana","tarde","noche"] %}<option value="{{ t }}" {% if salon.turno == t %}selected{% endif %}>{{ t|capitalize }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Año</label>
+            <input type="number" name="anio" value="{{ salon.anio or '' }}" min="2020" max="2040" class="input-field"/>
+          </div>
+          <div>
+            <label class="field-label">Maestro</label>
+            <select name="maestro_id" class="input-field">
+              <option value="">— Sin asignar —</option>
+              {% for mt in maestros %}<option value="{{ mt.id }}" {% if salon.maestro_id == mt.id %}selected{% endif %}>{{ mt.nombre_completo }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="field-label">Estado</label>
+            <select name="activo" class="input-field">
+              <option value="1" {% if salon.activo %}selected{% endif %}>Abierto</option>
+              <option value="0" {% if not salon.activo %}selected{% endif %}>Cerrado</option>
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn-gold">Guardar cambios</button>
+      </form>
+    </div>
+  </div>
   {% endif %}
 
   <!-- Enroll form -->
-  {% if "admin" in session_user.roles %}
+  {% if "admin" in session_user.roles or "maestro" in session_user.roles %}
   <div id="form-matricular" style="display:none;margin-bottom:20px">
     <div class="card" style="padding:20px">
       <h3 style="font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:0.8px;margin:0 0 14px">Matricular Estudiante</h3>
-      <form method="post" action="/escuela/salones/{{ salon.id }}/matricular" style="display:flex;gap:10px;align-items:flex-end">
-        <div style="flex:1">
+      <form method="post" action="/escuela/salones/{{ salon.id }}/matricular" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+        <div style="flex:1;min-width:160px">
           <label class="field-label">DNI del Estudiante</label>
-          <input type="text" name="dni" required maxlength="12" class="input-field" placeholder="Ingresa el DNI"/>
+          <input type="text" name="dni" required maxlength="12" inputmode="numeric" class="input-field" placeholder="Ingresa el DNI"/>
+        </div>
+        <div style="width:140px">
+          <label class="field-label">Saldo anterior (S/.)</label>
+          <input type="number" name="saldo_anterior" value="0" min="0" step="0.10" class="input-field"/>
         </div>
         <button type="submit" class="btn-gold">Matricular</button>
         <button type="button" onclick="document.getElementById('form-matricular').style.display='none'" class="btn-outline">Cancelar</button>
@@ -66,7 +115,7 @@
     </div>
     <div class="card" style="padding:16px;text-align:center">
       <div style="font-size:24px;font-weight:800;color:#DC2626">{{ (salon.matriculas|length - activas|length) }}</div>
-      <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-top:2px">Retirados</div>
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-top:2px">No activos</div>
     </div>
   </div>
 
@@ -93,8 +142,10 @@
             <span class="badge badge-green">Activa</span>
             {% elif mat.estado in ["retirada","retirado"] %}
             <span class="badge badge-red">Retirada</span>
+            {% elif mat.estado == "graduado" %}
+            <span class="badge badge-gold">Graduado</span>
             {% else %}
-            <span class="badge badge-gray">{{ mat.estado }}</span>
+            <span class="badge badge-gray">{{ mat.estado.replace("_"," ")|capitalize }}</span>
             {% endif %}
           </td>
           <td>

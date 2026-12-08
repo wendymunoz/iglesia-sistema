@@ -1,0 +1,109 @@
+{% extends "base.html" %}
+{% block title %}Reporte semanal{% endblock %}
+{% block content %}
+<div class="page-wrap" style="padding:32px;max-width:1040px">
+
+  <div class="page-header" style="margin-bottom:18px">
+    <div>
+      <div class="page-breadcrumb">Reportes</div>
+      <h1 class="page-title">Semana del {{ d.lunes.strftime("%d/%m") }} al {{ d.domingo.strftime("%d/%m/%Y") }}</h1>
+    </div>
+    <div style="display:flex;gap:8px">
+      <a href="/reportes/semanal?semana={{ d.anterior }}" class="btn-outline" style="text-decoration:none">‹ Anterior</a>
+      {% if d.siguiente %}<a href="/reportes/semanal?semana={{ d.siguiente }}" class="btn-outline" style="text-decoration:none">Siguiente ›</a>{% endif %}
+      <button onclick="window.print()" class="btn-gold">Imprimir</button>
+    </div>
+  </div>
+
+  <div class="rs-grid">
+    <!-- Cultos -->
+    <section class="card rs-card">
+      <h3 class="rs-h">⛪ Cultos</h3>
+      {% if d.cultos %}
+      <table class="data-table"><thead><tr><th>Culto</th><th style="text-align:right">Asistentes</th>{% if d.ve_finanzas %}<th style="text-align:right">Ofrenda</th>{% endif %}</tr></thead><tbody>
+        {% for x in d.cultos %}
+        <tr><td style="font-size:13px;text-transform:capitalize">{{ x.c.tipo }} {{ x.c.fecha.strftime("%d/%m") }}</td>
+            <td class="num">{{ x.asistentes }}</td>
+            {% if d.ve_finanzas %}<td class="num">S/. {{ "%.2f"|format(x.ofrenda) }}</td>{% endif %}</tr>
+        {% endfor %}
+      </tbody></table>
+      {% else %}<p class="rs-vacio">No se registraron cultos esta semana.</p>{% endif %}
+    </section>
+
+    {% if d.ve_pastoral %}
+    <!-- Células -->
+    <section class="card rs-card">
+      <h3 class="rs-h">🏠 Células</h3>
+      <div class="rs-kpis">
+        <div><b>{{ d.celulas_ok|length }}</b><span>reportaron</span></div>
+        <div><b style="color:#B91C1C">{{ d.celulas_sin|length }}</b><span>sin reporte</span></div>
+        <div><b>{{ d.cel_asistentes }}</b><span>asistentes</span></div>
+        <div><b style="color:#2563EB">{{ d.cel_nuevos }}</b><span>nuevos</span></div>
+      </div>
+      {% if d.celulas_sin %}
+      <div style="font-size:12px;color:#991B1B;margin-top:10px"><strong>Falta reportar:</strong>
+        {% for c in d.celulas_sin %}{{ c.nombre_casa }}{% if c.lider %} ({{ c.lider.nombre }}){% endif %}{% if not loop.last %}, {% endif %}{% endfor %}</div>
+      {% endif %}
+    </section>
+
+    <!-- Nuevos -->
+    <section class="card rs-card">
+      <h3 class="rs-h">🌱 Personas nuevas ({{ d.nuevos|length }})</h3>
+      {% for p in d.nuevos[:15] %}
+      <div style="font-size:13px;padding:4px 0"><a href="/personas/{{ p.id }}" style="color:#1A160E;font-weight:600">{{ p.nombre_completo }}</a>
+        <span style="font-size:11px;color:#8B7A5A">{{ p.telefono or "" }}</span></div>
+      {% else %}<p class="rs-vacio">Nadie nuevo registrado.</p>{% endfor %}
+      {% if d.nuevos|length > 15 %}<div style="font-size:12px;color:#8B7A5A">y {{ d.nuevos|length - 15 }} más…</div>{% endif %}
+    </section>
+
+    <!-- Ausencias -->
+    <section class="card rs-card">
+      <h3 class="rs-h">⚠️ Dejaron de venir ({{ d.ausentes|length }})</h3>
+      <p style="font-size:11px;color:#8B7A5A;margin:0 0 8px">Asistieron a culto en las últimas 8 semanas, pero no en las últimas 3.</p>
+      {% for a in d.ausentes[:20] %}
+      <div style="font-size:13px;padding:4px 0;display:flex;justify-content:space-between;gap:8px">
+        <a href="/personas/{{ a.p.id }}" style="color:#1A160E;font-weight:600">{{ a.p.nombre_completo }}</a>
+        <span style="font-size:11px;color:#B91C1C;white-space:nowrap">última: {{ a.ultima.strftime("%d/%m") }}</span></div>
+      {% else %}<p class="rs-vacio">Nadie en alerta. 🙌</p>{% endfor %}
+    </section>
+    {% endif %}
+
+    {% if d.ve_finanzas %}
+    <section class="card rs-card">
+      <h3 class="rs-h">💰 Finanzas de la semana</h3>
+      <table class="data-table"><tbody>
+        {% for k, nombre in FUENTES.items() %}<tr><td style="font-size:13px">{{ nombre }}</td><td class="num">S/. {{ "%.2f"|format(d.ingresos.get(k, 0)) }}</td></tr>{% endfor %}
+        <tr><td style="font-weight:800">Ingresos</td><td class="num" style="font-weight:800;color:#16A34A">S/. {{ "%.2f"|format(d.total_ingresos) }}</td></tr>
+        <tr><td style="font-weight:800">Egresos</td><td class="num" style="font-weight:800;color:#B91C1C">S/. {{ "%.2f"|format(d.total_egresos) }}</td></tr>
+      </tbody></table>
+    </section>
+    {% endif %}
+  </div>
+
+  {% if d.ve_pastoral and d.redes %}
+  <section class="card rs-card" style="margin-top:16px;overflow-x:auto">
+    <h3 class="rs-h">🌳 Crecimiento por red G12</h3>
+    <table class="data-table">
+      <thead><tr><th>Red de</th><th class="num">Líderes</th><th class="num">Células</th><th class="num">Reportaron</th><th class="num">Asistentes</th><th class="num">Nuevos</th></tr></thead>
+      <tbody>
+      {% for r in d.redes %}
+        <tr><td style="font-weight:600">{{ r.lider.nombre_completo }}</td><td class="num">{{ r.lideres }}</td><td class="num">{{ r.celulas }}</td>
+            <td class="num">{{ r.reportaron }}/{{ r.celulas }}</td><td class="num">{{ r.asistentes }}</td><td class="num" style="color:#2563EB;font-weight:700">{{ r.nuevos }}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </section>
+  {% endif %}
+</div>
+<style>
+  .rs-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(300px,1fr)); gap:16px; }
+  .rs-card { padding:20px; }
+  .rs-h { font-size:13px; font-weight:700; color:#C9A227; text-transform:uppercase; letter-spacing:.8px; margin:0 0 12px; }
+  .rs-vacio { font-size:13px; color:#B8A888; margin:0; }
+  .rs-kpis { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; text-align:center; }
+  .rs-kpis b { display:block; font-size:22px; font-variant-numeric:tabular-nums; color:#1A160E; }
+  .rs-kpis span { font-size:10px; text-transform:uppercase; letter-spacing:.5px; color:#8B7A5A; }
+  .num { text-align:right; font-variant-numeric:tabular-nums; }
+  @media print { .sidebar, .mobile-topbar, .page-header .btn-gold, .page-header .btn-outline { display:none !important; } }
+</style>
+{% endblock %}

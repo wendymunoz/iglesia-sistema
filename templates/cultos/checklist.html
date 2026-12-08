@@ -17,14 +17,7 @@
     </div>
   </div>
 
-  {% if request.query_params.get("ok") %}
-  <div class="alert-gold" style="margin-bottom:16px"><span>✅</span><span style="font-size:13px;color:#7A5F0A">{{ request.query_params.get("ok") }}</span></div>
-  {% endif %}
-
   <!-- Resumen global -->
-  {% set total_items = culto.asignaciones|sum(attribute='items')|list|length %}
-  {% set total_done = 0 %}
-  {% for a in culto.asignaciones %}{% set total_done = total_done + (a.items|selectattr("completado","equalto",true)|list|length) %}{% endfor %}
   {% set pct = ((total_done / total_items * 100)|int) if total_items > 0 else 0 %}
   <div class="card" style="padding:16px 20px;margin-bottom:20px;display:flex;align-items:center;gap:20px">
     <div style="flex:1">

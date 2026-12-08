@@ -15,10 +15,6 @@
     {% endif %}
   </div>
 
-  {% if msg %}
-  <div class="alert-gold" style="margin-bottom:16px"><span>✅</span><span style="font-size:13px;color:#7A5F0A">{{ msg }}</span></div>
-  {% endif %}
-
   {% if "admin" in session_user.roles or "lider_g1" in session_user.roles or "lider_g2" in session_user.roles %}
   <div id="form-reunion" style="display:none;margin-bottom:20px">
     <div class="card" style="padding:24px">

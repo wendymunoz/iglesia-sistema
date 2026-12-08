@@ -20,13 +20,6 @@
     </span>
   </div>
 
-  {% if msg %}
-  <div class="alert-gold" style="margin-bottom:16px"><span>✅</span><span style="font-size:13px;color:#7A5F0A">{{ msg }}</span></div>
-  {% endif %}
-  {% if error %}
-  <div class="alert-red" style="margin-bottom:16px">⚠️ {{ error }}</div>
-  {% endif %}
-
   <!-- Balance cards -->
   <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px">
     {% set total_costo = m.conceptos|sum(attribute='monto') if m.conceptos else 0 %}
@@ -107,32 +100,42 @@
   <!-- Grades -->
   <div class="card" style="padding:24px;margin-bottom:16px">
     <h3 style="font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:0.8px;margin:0 0 18px">Notas (escala 0–20)</h3>
-    <form method="post" action="/escuela/matriculas/{{ m.id }}/nota">
-      {% set n = m.nota %}
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px">
-        {% for campo, label in [("asistencia","Asistencia"),("uniforme","Uniforme"),("devocional","Devocional"),("examen_oral","Eva. Oral"),("control_libro","Control Libro"),("examenes_mensuales","Exámenes"),("exposicion","Exposición"),("trabajo_final","T. Final")] %}
-        <div>
-          <label class="field-label" style="font-size:10px">{{ label }}</label>
-          <input type="number" name="{{ campo }}" min="0" max="20" step="0.5"
-            value="{{ n[campo] if n and n[campo] is not none else '' }}"
-            class="input-field" style="text-align:center"/>
-        </div>
-        {% endfor %}
+    <p style="font-size:12px;color:#8B7A5A;margin:-8px 0 14px">Los componentes se calculan solos a partir del
+      <a href="/escuela/salones/{{ m.salon_id }}/notas" style="color:#C9A227">registro semanal y mensual</a> y del devocional.
+      Aquí solo se registra el trabajo final.</p>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin-bottom:16px">
+      {% for campo, label in [("asistencia","Asistencia"),("uniforme","Uniforme"),("devocional","Devocional"),("examen_oral","Eva. Oral"),("control_libro","Control Libro"),("examenes_mensuales","Exámenes"),("exposicion","Exposición"),("trabajo_final","T. Final")] %}
+      {% set val = componentes.get(campo) %}
+      <div style="text-align:center;background:#FAFAF8;border-radius:10px;padding:10px">
+        <div style="font-size:10px;text-transform:uppercase;letter-spacing:.6px;color:#8B7A5A;margin-bottom:4px">{{ label }}</div>
+        <div style="font-size:18px;font-weight:800;font-variant-numeric:tabular-nums;color:{% if val is none %}#B8A888{% elif val >= 11 %}#16A34A{% else %}#DC2626{% endif %}">
+          {{ "%.1f"|format(val) if val is not none else "—" }}</div>
       </div>
-      {% if n and n.nota_final is not none %}
-      <div style="background:#FFFBF0;border:1px solid #E8D5A0;border-radius:10px;padding:12px;margin-bottom:14px;display:flex;align-items:center;justify-content:space-between">
-        <span style="font-size:13px;font-weight:600;color:#7A5F0A">Promedio Final</span>
-        <span style="font-size:22px;font-weight:800;color:{% if n.nota_final >= 11 %}#16A34A{% else %}#DC2626{% endif %}">
-          {{ "%.1f"|format(n.nota_final) }}
-        </span>
+      {% endfor %}
+    </div>
+    <form method="post" action="/escuela/matriculas/{{ m.id }}/nota" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px">
+      <div>
+        <label class="field-label">Trabajo final (0–20)</label>
+        <input type="number" name="trabajo_final" min="0" max="20" step="0.5" class="input-field" style="width:140px;text-align:center"
+               value="{{ m.nota.trabajo_final if m.nota and m.nota.trabajo_final is not none else '' }}"/>
       </div>
-      {% endif %}
-      <button type="submit" class="btn-gold">Guardar Notas</button>
+      <button type="submit" class="btn-gold">Guardar trabajo final</button>
     </form>
+    {% if nota_oficial is not none %}
+    <div style="background:#FFFBF0;border:1px solid #E8D5A0;border-radius:10px;padding:12px;display:flex;align-items:center;justify-content:space-between">
+      <span style="font-size:13px;font-weight:600;color:#7A5F0A">Nota oficial</span>
+      <span style="font-size:22px;font-weight:800;color:{% if nota_oficial >= 11 %}#16A34A{% else %}#DC2626{% endif %}">
+        {{ "%.1f"|format(nota_oficial) }} <span style="font-size:12px;font-weight:600">{% if nota_oficial >= 11 %}APROBADO{% else %}DESAPROBADO{% endif %}</span>
+      </span>
+    </div>
+    {% endif %}
+    {% if m.estado == "graduado" %}
+    <a href="/escuela/matriculas/{{ m.id }}/certificado" class="btn-outline" style="display:inline-block;margin-top:12px;text-decoration:none">🎓 Ver certificado</a>
+    {% endif %}
   </div>
 
   <!-- Status and salon transfer -->
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px">
     <div class="card" style="padding:20px">
       <h3 style="font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:0.8px;margin:0 0 14px">Estado Matrícula</h3>
       <form method="post" action="/escuela/matriculas/{{ m.id }}/estado" style="display:flex;gap:10px">

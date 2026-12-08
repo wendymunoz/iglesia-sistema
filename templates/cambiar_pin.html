@@ -8,7 +8,7 @@
   <style>
     body { margin:0; font-family:system-ui,sans-serif; min-height:100vh;
       background:#F7F5F0; display:flex; align-items:center; justify-content:center; }
-    .card { background:#fff; border-radius:20px; padding:40px; width:380px; box-shadow:0 4px 24px rgba(0,0,0,0.08); }
+    .card { background:#fff; border-radius:20px; padding:40px; width:380px; max-width:calc(100vw - 32px); box-sizing:border-box; box-shadow:0 4px 24px rgba(0,0,0,0.08); }
     .logo-strip { background:linear-gradient(135deg,#C9A227,#8B6914); height:6px; border-radius:6px 6px 0 0; margin:-40px -40px 32px; }
     h1 { font-size:20px; font-weight:800; color:#1A160E; margin:0 0 4px; }
     .subtitle { font-size:13px; color:#8B7A5A; margin-bottom:28px; }
@@ -41,30 +41,32 @@
     <form method="post" action="/cambiar-pin">
       {% if session_user and session_user.debe_cambiar_pin %}
       <div style="background:#FFFBF0;border:1px solid #E8D5A0;border-radius:10px;padding:12px;margin-bottom:16px;font-size:12px;color:#7A5F0A">
-        Tu PIN inicial son los primeros 4 dígitos de tu DNI.
-      </div>
-      {% else %}
-      <div class="field-group">
-        <label class="field-label">PIN Actual</label>
-        <input class="input-field" type="password" name="pin_actual" placeholder="PIN actual" required/>
+        Tu PIN actual son los primeros 4 números de tu DNI. Elige uno nuevo que solo tú conozcas.
       </div>
       {% endif %}
       <div class="field-group">
-        <label class="field-label">Nuevo PIN</label>
-        <input class="input-field" type="password" name="pin_nuevo" placeholder="Mínimo 4 dígitos" minlength="4" required/>
+        <label class="field-label">PIN actual</label>
+        <input class="input-field" type="password" name="pin_actual" inputmode="numeric" autocomplete="current-password" placeholder="Tu PIN de ahora" required/>
       </div>
       <div class="field-group">
-        <label class="field-label">Confirmar PIN</label>
-        <input class="input-field" type="password" name="pin_confirmar" placeholder="Repite el nuevo PIN" minlength="4" required/>
+        <label class="field-label">PIN nuevo</label>
+        <input class="input-field" type="password" name="pin_nuevo" inputmode="numeric" pattern="[0-9]{4,8}" autocomplete="new-password" placeholder="De 4 a 8 números" minlength="4" maxlength="8" required/>
+      </div>
+      <div class="field-group">
+        <label class="field-label">Repite el PIN nuevo</label>
+        <input class="input-field" type="password" name="pin_confirmar" inputmode="numeric" pattern="[0-9]{4,8}" autocomplete="new-password" placeholder="Escríbelo otra vez" minlength="4" maxlength="8" required/>
       </div>
       <button type="submit" class="btn">Guardar PIN</button>
     </form>
 
-    {% if session_user and not session_user.debe_cambiar_pin %}
-    <div style="text-align:center;margin-top:16px">
-      <a href="/dashboard" style="font-size:13px;color:#C9A227;font-weight:600">← Volver al dashboard</a>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-top:16px">
+      {% if session_user and not session_user.debe_cambiar_pin %}
+      <a href="/dashboard" style="font-size:13px;color:#8B6914;font-weight:600">← Volver al inicio</a>
+      {% else %}<span></span>{% endif %}
+      <form method="post" action="/logout" style="margin:0">
+        <button type="submit" style="background:none;border:none;color:#C0555A;font-size:13px;font-weight:600;cursor:pointer">Cerrar sesión</button>
+      </form>
     </div>
-    {% endif %}
   </div>
 </body>
 </html>

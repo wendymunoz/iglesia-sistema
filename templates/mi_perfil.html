@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block title %}Mi perfil{% endblock %}
+{% block content %}
+<div class="page-wrap" style="padding:32px;max-width:960px">
+
+  <div class="page-header" style="margin-bottom:20px">
+    <div>
+      <div class="page-breadcrumb">Mi cuenta</div>
+      <h1 class="page-title">Hola, {{ yo.nombre }} 👋</h1>
+      <div style="font-size:13px;color:#8B7A5A;margin-top:4px">
+        Tu camino: <strong style="color:#7A5F0A">{{ ETAPAS_DISPLAY.get(yo.proceso.etapa, yo.proceso.etapa) if yo.proceso else "Visitante" }}</strong>
+        {% if yo.celula %} · Célula: <strong>{{ yo.celula.emoji }} {{ yo.celula.nombre_casa }}</strong>{% endif %}
+        {% if yo.consolidador %} · Te acompaña: <strong>{{ yo.consolidador.nombre_completo }}</strong>{% endif %}
+      </div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+
+    <!-- Mis datos -->
+    <div class="card" style="padding:22px">
+      <h3 class="section-h">Mis datos</h3>
+      <form method="post" action="/mi-perfil" style="display:grid;gap:10px">
+        <div><label class="field-label">DNI</label><div style="font-family:monospace;font-weight:700">{{ yo.dni }}</div></div>
+        <div><label class="field-label">Celular</label><input name="telefono" class="input-field" value="{{ yo.telefono or '' }}" inputmode="tel" maxlength="20"/></div>
+        <div><label class="field-label">Correo</label><input name="email" type="email" class="input-field" value="{{ yo.email or '' }}" maxlength="120"/></div>
+        <div><label class="field-label">Dirección / distrito</label><input name="direccion" class="input-field" value="{{ yo.direccion or '' }}" maxlength="200"/></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+          <div><label class="field-label">Fecha de nacimiento</label><input name="fecha_nacimiento" type="date" class="input-field" value="{{ yo.fecha_nacimiento.isoformat() if yo.fecha_nacimiento else '' }}"/></div>
+          <div><label class="field-label">Talla de polo</label>
+            <select name="talla_polo" class="input-field">
+              <option value="">—</option>
+              {% for t in ["XS","S","M","L","XL","XXL"] %}<option value="{{ t }}" {% if yo.talla_polo == t %}selected{% endif %}>{{ t }}</option>{% endfor %}
+            </select>
+          </div>
+        </div>
+        <button type="submit" class="btn-gold">Guardar mis datos</button>
+        <a href="/cambiar-pin" style="font-size:12px;color:#8B7A5A">Cambiar mi PIN →</a>
+      </form>
+    </div>
+
+    <!-- Pedidos -->
+    <div class="card" style="padding:22px">
+      <h3 class="section-h">🙏 ¿Necesitas oración?</h3>
+      <p style="font-size:13px;color:#5A4E38;margin:0 0 10px">Tu pedido llega a tu líder o consolidador. Es confidencial.</p>
+      <form method="post" action="/mi-perfil/pedido" style="display:grid;gap:10px">
+        <input type="hidden" name="tipo" value="oracion"/>
+        <textarea name="detalle" class="input-field" rows="3" maxlength="500" required placeholder="Escribe tu pedido de oración…"></textarea>
+        <button type="submit" class="btn-gold">Enviar pedido</button>
+      </form>
+
+      {% if grupos_abiertos and not inscripciones %}
+      <div style="margin-top:18px;padding-top:16px;border-top:1px solid #F0EBE0">
+        <h3 class="section-h">🕊️ Encuentro con Dios</h3>
+        <p style="font-size:13px;color:#5A4E38;margin:0 0 10px">
+          Próximo grupo: <strong>{{ grupos_abiertos[0].nombre }}</strong>
+          {% if grupos_abiertos[0].fecha_encuentro %} — {{ grupos_abiertos[0].fecha_encuentro.strftime("%d/%m/%Y") }}{% endif %}
+          {% if grupos_abiertos[0].costo %} · S/. {{ "%.2f"|format(grupos_abiertos[0].costo) }}{% endif %}
+        </p>
+        <form method="post" action="/mi-perfil/pedido">
+          <input type="hidden" name="tipo" value="encuentro"/>
+          <button type="submit" class="btn-outline">Quiero inscribirme</button>
+        </form>
+      </div>
+      {% endif %}
+    </div>
+
+    <!-- Escuela -->
+    <div class="card" style="padding:22px">
+      <h3 class="section-h">🎓 Escuela de liderazgo</h3>
+      {% for m in matriculas %}
+      {% set s = saldo_fn(m) %}
+      <div style="padding:10px 0;border-bottom:1px solid #F0EBE0">
+        <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
+          <strong style="font-size:13px">{{ m.salon.nombre if m.salon else "Sin salón" }}</strong>
+          <span class="badge {% if m.estado == 'graduado' %}badge-green{% elif m.estado == 'retirado' %}badge-gray{% else %}badge-gold{% endif %}">{{ m.estado.replace("_"," ") }}</span>
+        </div>
+        <div style="font-size:12px;color:#8B7A5A;margin-top:4px">
+          {% if s.pendiente > 0 %}Saldo pendiente: <strong style="color:#B45309">S/. {{ "%.2f"|format(s.pendiente) }}</strong>{% else %}✓ Al día{% endif %}
+          · <a href="/mis-notas" style="color:#C9A227">Ver mis notas</a>
+          {% if m.estado == 'graduado' %} · <a href="/escuela/matriculas/{{ m.id }}/certificado" style="color:#16A34A;font-weight:700">Certificado</a>{% endif %}
+        </div>
+      </div>
+      {% else %}
+      <p style="font-size:13px;color:#8B7A5A;margin:0">Aún no estás matriculado. Después del Encuentro te inscribimos en el Nivel 1.</p>
+      {% endfor %}
+
+      {% if inscripciones %}
+      <h3 class="section-h" style="margin-top:18px">🕊️ Mis Encuentros</h3>
+      {% for ins in inscripciones %}
+      <div style="font-size:13px;padding:6px 0">{{ ins.grupo.nombre }} — <span class="badge badge-gray">{{ ins.estado }}</span></div>
+      {% endfor %}
+      {% endif %}
+    </div>
+
+    <!-- Diezmos -->
+    <div class="card" style="padding:22px">
+      <h3 class="section-h">📒 Mis diezmos registrados</h3>
+      {% if diezmos %}
+      <table class="data-table">
+        <tbody>
+        {% for d in diezmos %}
+          <tr><td style="font-size:12px;color:#8B7A5A">{{ d.fecha.strftime("%d/%m/%Y") }}</td>
+              <td style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums">S/. {{ "%.2f"|format(d.monto) }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      <p style="font-size:11px;color:#8B7A5A;margin:8px 0 0">¿Falta alguno? Habla con tesorería; ellos pueden corregirlo.</p>
+      {% else %}
+      <p style="font-size:13px;color:#8B7A5A;margin:0">No hay diezmos registrados a tu nombre.</p>
+      {% endif %}
+    </div>
+
+    {% if historial %}
+    <div class="card" style="padding:22px">
+      <h3 class="section-h">🌱 Mi crecimiento</h3>
+      {% for h in historial %}
+      <div style="font-size:12px;padding:5px 0;border-bottom:1px solid #F7F3EA">
+        <span style="color:#8B7A5A">{{ h.fecha.strftime("%d/%m/%Y") }}</span> —
+        <strong>{{ ETAPAS_DISPLAY.get(h.etapa, h.etapa) }}</strong>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+<style>.section-h{font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:.8px;margin:0 0 12px}</style>
+{% endblock %}

@@ -38,8 +38,15 @@
   <div class="main">
     <div class="card">
       <label style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;display:block;margin-bottom:8px">DNI del asistente</label>
-      <input type="text" id="dni" class="dni-input" placeholder="_ _ _ _ _ _ _ _" maxlength="8" inputmode="numeric"/>
+      <input type="text" id="dni" class="dni-input" placeholder="_ _ _ _ _ _ _ _" maxlength="12" inputmode="numeric"/>
       <button class="btn" onclick="registrar()">✓ Registrar Asistencia</button>
+    </div>
+
+    <div class="card">
+      <label style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;display:block;margin-bottom:8px">¿Visita sin DNI? Escribe su nombre</label>
+      <input type="text" id="visita" placeholder="Nombre y apellido de la visita" maxlength="150"
+             style="width:100%;border:2px solid #E5E0D5;border-radius:12px;padding:12px 16px;font-size:16px;box-sizing:border-box"/>
+      <button class="btn" style="margin-top:10px" onclick="registrarVisita()">+ Registrar visita</button>
     </div>
 
     <div id="msg" style="display:none"></div>
@@ -72,6 +79,33 @@
     const lista = document.getElementById('lista')
     const countEl = document.getElementById('count')
     let count = {{ asistencias|length }}
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+    }
+    async function enviar(payload) {
+      const res = await fetch('/cultos/{{ culto.id }}/asistencia', {
+        method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
+      })
+      const data = await res.json()
+      showMsg(data)
+      if (data.ok && !data.ya_registrado) {
+        const empty = document.getElementById('empty')
+        if (empty) empty.remove()
+        const div = document.createElement('div')
+        div.className = 'item'
+        div.innerHTML = `<div><div style="font-size:14px;font-weight:600;color:#1A160E">${esc(data.nombre)}</div><div style="font-size:11px;color:#8B7A5A">${esc(data.tipo || 'miembro')}</div></div><span style="font-size:18px">✅</span>`
+        lista.insertBefore(div, lista.firstChild)
+        count++; countEl.textContent = count
+      }
+      return data
+    }
+    async function registrarVisita() {
+      const el = document.getElementById('visita')
+      const nombre = el.value.trim()
+      if (!nombre) { el.focus(); return }
+      try { await enviar({nombre}) } catch { showMsg({ok:false}) }
+      el.value = ''
+    }
 
     input.focus()
     input.addEventListener('keydown', e => { if (e.key === 'Enter') registrar() })
@@ -80,22 +114,8 @@
       const dni = input.value.trim()
       if (!dni) return
       try {
-        const res = await fetch('/cultos/{{ culto.id }}/asistencia', {
-          method: 'POST',
-          headers: {'Content-Type': 'application/json'},
-          body: JSON.stringify({dni})
-        })
-        const data = await res.json()
-        showMsg(data)
-        if (data.ok && !data.ya_registrado) {
-          const empty = document.getElementById('empty')
-          if (empty) empty.remove()
-          const div = document.createElement('div')
-          div.className = 'item'
-          div.innerHTML = `<div><div style="font-size:14px;font-weight:600;color:#1A160E">${data.nombre}</div><div style="font-size:11px;color:#8B7A5A">miembro</div></div><span style="font-size:18px">✅</span>`
-          lista.insertBefore(div, lista.firstChild)
-          count++; countEl.textContent = count
-        }
+        const data = await enviar({dni})
+        if (!data.ok && data.no_encontrado) document.getElementById('visita').focus()
       } catch { showMsg({ok:false}) }
       input.value = ''; input.focus()
     }
@@ -106,7 +126,7 @@
       else if (data.ya_registrado) { cls='msg-dup'; icon='⚠️'; text=`${data.nombre} ya fue registrado` }
       else { cls='msg-err'; icon='❌'; text=data.error || 'DNI no encontrado' }
       msgEl.className = `msg ${cls}`
-      msgEl.innerHTML = `<span style="font-size:22px">${icon}</span><span>${text}</span>`
+      msgEl.innerHTML = `<span style="font-size:22px">${icon}</span><span>${esc(text)}</span>`
       msgEl.style.display = 'flex'
       setTimeout(() => { msgEl.style.display = 'none' }, 4000)
     }

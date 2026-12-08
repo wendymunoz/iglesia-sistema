@@ -9,7 +9,7 @@
     body { margin:0; font-family: system-ui, sans-serif; min-height:100vh;
       background: linear-gradient(135deg, #1A160E 0%, #2F2210 50%, #1A160E 100%);
       display: flex; align-items: center; justify-content: center; }
-    .login-card { background:#fff; border-radius:20px; padding:40px; width:360px; box-shadow:0 20px 60px rgba(0,0,0,0.4); }
+    .login-card { background:#fff; border-radius:20px; padding:40px; width:360px; max-width:calc(100vw - 32px); box-sizing:border-box; box-shadow:0 20px 60px rgba(0,0,0,0.4); }
     .logo-circle { width:64px; height:64px; background:linear-gradient(135deg,#C9A227,#8B6914); border-radius:16px; display:flex; align-items:center; justify-content:center; font-size:32px; margin:0 auto 16px; }
     h1 { text-align:center; font-size:22px; font-weight:800; color:#1A160E; margin:0 0 4px; }
     .subtitle { text-align:center; font-size:12px; color:#8B7A5A; margin-bottom:28px; }
@@ -42,16 +42,17 @@
     <form method="post" action="/login">
       <div class="field-group">
         <label class="field-label">DNI</label>
-        <input class="input-field" type="text" name="dni" placeholder="Ingresa tu DNI" maxlength="12" autocomplete="off" required/>
+        <input class="input-field" type="text" name="dni" value="{{ dni or '' }}" placeholder="Ingresa tu DNI" maxlength="12" inputmode="numeric" autocomplete="username" required/>
       </div>
       <div class="field-group">
-        <label class="field-label">PIN</label>
-        <input class="input-field" type="password" name="pin" placeholder="Tu PIN de 4+ dígitos" maxlength="8" autocomplete="off" required/>
+        <label class="field-label">PIN (tu clave de números)</label>
+        <input class="input-field" type="password" name="pin" placeholder="Tu PIN" maxlength="8" inputmode="numeric" autocomplete="current-password" required/>
       </div>
       <button type="submit" class="btn-login">Ingresar →</button>
     </form>
 
-    <p class="hint">¿No tienes acceso? Contacta al administrador</p>
+    <p class="hint">La primera vez, tu PIN son los primeros 4 números de tu DNI.<br/>
+      ¿Olvidaste tu PIN? Pídele a tu líder o al administrador de la iglesia que lo restablezca.</p>
   </div>
 </body>
 </html>

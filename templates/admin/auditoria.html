@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}Auditoría{% endblock %}
+{% block content %}
+<div class="page-wrap" style="padding:32px;max-width:1100px">
+  <div class="page-header" style="margin-bottom:18px">
+    <div>
+      <div class="page-breadcrumb">Administración</div>
+      <h1 class="page-title">Registro de auditoría</h1>
+      <div style="font-size:13px;color:#8B7A5A;margin-top:4px">Quién hizo qué y cuándo: cambios de roles, PIN, montos, anulaciones, etapas. Últimos 300 eventos.</div>
+    </div>
+  </div>
+
+  <form method="get" class="card" style="padding:14px;margin-bottom:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+    <select name="entidad" class="input-field" style="width:auto">
+      <option value="">Todas las entidades</option>
+      {% for e in entidades %}<option value="{{ e }}" {% if entidad == e %}selected{% endif %}>{{ e }}</option>{% endfor %}
+    </select>
+    <select name="accion" class="input-field" style="width:auto">
+      <option value="">Todas las acciones</option>
+      {% for a in acciones %}<option value="{{ a }}" {% if accion == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+    </select>
+    <button type="submit" class="btn-gold" style="padding:8px 16px">Filtrar</button>
+    {% if entidad or accion %}<a href="/admin/auditoria" style="font-size:12px;color:#8B7A5A">Limpiar</a>{% endif %}
+  </form>
+
+  <div class="card" style="overflow-x:auto">
+    {% if logs %}
+    <table class="data-table">
+      <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Entidad</th><th>Detalle</th></tr></thead>
+      <tbody>
+      {% for l in logs %}
+        <tr>
+          <td style="font-size:12px;color:#8B7A5A;white-space:nowrap;font-variant-numeric:tabular-nums">{{ l.fecha.strftime("%d/%m/%Y %H:%M") if l.fecha else "" }}</td>
+          <td style="font-size:13px">{{ l.persona.nombre_completo if l.persona else "sistema" }}</td>
+          <td><span class="badge {% if l.accion in ('anular','desactivar','reset_pin') %}badge-red{% elif l.accion == 'crear' %}badge-green{% else %}badge-gray{% endif %}">{{ l.accion }}</span></td>
+          <td style="font-size:12px;white-space:nowrap">{{ l.entidad }}{% if l.entidad_id %} #{{ l.entidad_id }}{% endif %}</td>
+          <td style="font-size:12px;color:#5A4E38;max-width:420px">{{ l.detalle }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div style="padding:48px;text-align:center;color:#B8A888">Aún no hay eventos registrados.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

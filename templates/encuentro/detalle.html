@@ -9,13 +9,6 @@
     {{ g.nombre }}
   </div>
 
-  {% if request.query_params.get("ok") %}
-  <div class="alert-gold" style="margin-bottom:16px"><span>✅</span><span style="font-size:13px;color:#7A5F0A">{{ request.query_params.get("ok") }}</span></div>
-  {% endif %}
-  {% if request.query_params.get("error") %}
-  <div class="alert-red" style="margin-bottom:16px">⚠️ {{ request.query_params.get("error") }}</div>
-  {% endif %}
-
   <!-- Header -->
   <div style="display:flex;align-items:flex-start;justify-content:space-between;margin-bottom:24px;flex-wrap:wrap;gap:12px">
     <div>
@@ -27,15 +20,14 @@
         {% if g.fecha_encuentro %}
         <span style="font-size:12px;color:#8B7A5A">📅 Encuentro: <strong>{{ g.fecha_encuentro.strftime("%d/%m/%Y") }}</strong></span>
         {% endif %}
-        {% if g.encargado %}
-        <span style="font-size:12px;color:#8B7A5A">👤 {{ g.encargado.nombre_completo }}</span>
-        {% endif %}
+        <span style="font-size:12px;color:#8B7A5A">👤 Encargado: <strong>{{ g.encargado.nombre_completo if g.encargado else "sin asignar" }}</strong></span>
+        <span style="font-size:12px;color:#8B7A5A">💵 Costo: <strong>S/. {{ "%.2f"|format(g.costo or 0) }}</strong></span>
       </div>
     </div>
     <!-- Cambiar estado del grupo -->
     <form method="post" action="/encuentro/{{ g.id }}/estado" style="display:flex;gap:8px;align-items:center">
       <select name="estado" class="input-field" style="font-size:12px;padding:8px 12px;width:auto">
-        {% for est in ["activo","en_proceso","completado","cerrado"] %}
+        {% for est in ESTADOS %}
         <option value="{{ est }}" {% if g.estado == est %}selected{% endif %}>{{ est.replace("_"," ").title() }}</option>
         {% endfor %}
       </select>
@@ -43,11 +35,23 @@
     </form>
   </div>
 
+  <details class="card" style="padding:16px 20px;margin-bottom:20px">
+    <summary style="cursor:pointer;font-size:13px;font-weight:700;color:#C9A227">✏️ Editar datos del grupo (nombre, fechas, costo)</summary>
+    <form method="post" action="/encuentro/{{ g.id }}/editar" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:14px;align-items:end">
+      <div><label class="field-label">Nombre</label><input name="nombre" class="input-field" value="{{ g.nombre }}" required/></div>
+      <div><label class="field-label">Apertura</label><input type="date" name="fecha_apertura" class="input-field" value="{{ g.fecha_apertura or '' }}"/></div>
+      <div><label class="field-label">Fecha del Encuentro</label><input type="date" name="fecha_encuentro" class="input-field" value="{{ g.fecha_encuentro or '' }}"/></div>
+      <div><label class="field-label">Costo por persona (S/.)</label><input type="number" step="0.01" min="0" name="costo" class="input-field" value="{{ '%.2f'|format(g.costo or 0) }}"/></div>
+      <div style="grid-column:1/-1"><label class="field-label">Notas</label><input name="notas" class="input-field" value="{{ g.notas or '' }}"/></div>
+      <button type="submit" class="btn-gold">Guardar cambios</button>
+    </form>
+  </details>
+
   <!-- Stats -->
   {% set inscriptos = g.inscripciones|length %}
   {% set completados_n = g.inscripciones|selectattr("estado","equalto","completado")|list|length %}
   {% set retirados_n = g.inscripciones|selectattr("estado","equalto","retirado")|list|length %}
-  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:24px">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-bottom:24px">
     <div class="card" style="padding:14px;text-align:center">
       <div style="font-size:24px;font-weight:800;color:#1A160E">{{ inscriptos }}</div>
       <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#8B7A5A;margin-top:2px">Inscriptos</div>
@@ -64,6 +68,10 @@
       <div style="font-size:24px;font-weight:800;color:#C9A227">S/. {{ "%.0f"|format(total_pagado) }}</div>
       <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#8B7A5A;margin-top:2px">Recaudado</div>
     </div>
+    <div class="card" style="padding:14px;text-align:center">
+      <div style="font-size:24px;font-weight:800;color:#B45309">S/. {{ "%.0f"|format(por_cobrar) }}</div>
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:0.5px;color:#8B7A5A;margin-top:2px">Por cobrar</div>
+    </div>
   </div>
 
   <!-- Inscribir persona -->
@@ -72,7 +80,7 @@
     <form method="post" action="/encuentro/{{ g.id }}/inscribir" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
       <div style="flex:1;min-width:160px">
         <label class="field-label">DNI</label>
-        <input type="text" id="enc-dni" name="dni" class="input-field" placeholder="DNI de la persona" maxlength="8" required style="font-family:monospace;font-weight:700;letter-spacing:1px" inputmode="numeric"/>
+        <input type="text" id="enc-dni" name="dni" class="input-field" placeholder="DNI de la persona" maxlength="12" required style="font-family:monospace;font-weight:700;letter-spacing:1px" inputmode="numeric"/>
         <div id="enc-reniec" style="font-size:12px;margin-top:4px;min-height:14px"></div>
       </div>
       <div style="min-width:100px">
@@ -106,7 +114,7 @@
       </thead>
       <tbody>
         {% for ins in g.inscripciones|sort(attribute='fecha_inscripcion') %}
-        {% set pagado = ins.pagos|sum(attribute='monto') %}
+        {% set pagado = pagado_fn(ins) %}{% set saldo = (g.costo or 0) - pagado %}
         <tr>
           <td>
             <a href="/personas/{{ ins.persona_id }}" style="font-weight:600;color:#1A160E;text-decoration:none;font-size:13px" onmouseover="this.style.color='#C9A227'" onmouseout="this.style.color='#1A160E'">
@@ -123,10 +131,13 @@
             </span>
           </td>
           <td>
-            {% if pagado > 0 %}
-            <span style="font-weight:700;color:#C9A227;font-size:13px">S/. {{ "%.0f"|format(pagado) }}</span>
-            {% else %}
-            <span style="color:#B8A888;font-size:13px">—</span>
+            <span style="font-weight:700;color:#C9A227;font-size:13px">S/. {{ "%.2f"|format(pagado) }}</span>
+            {% if g.costo and ins.estado != 'retirado' %}
+              {% if saldo > 0 %}
+              <div style="font-size:11px;color:#B45309">Debe S/. {{ "%.2f"|format(saldo) }}</div>
+              {% else %}
+              <div style="font-size:11px;color:#16A34A">✓ Pagado</div>
+              {% endif %}
             {% endif %}
           </td>
           <td>
@@ -151,15 +162,12 @@
                 </div>
                 <div>
                   <label class="field-label">Monto S/.</label>
-                  <input type="number" name="monto" step="0.50" min="0.01" required style="width:90px;border:1px solid #E5E0D5;border-radius:8px;padding:6px 10px;font-size:13px;outline:none"/>
+                  <input type="number" name="monto" step="0.01" min="0.01" max="999999" required value="{{ '%.2f'|format(saldo) if saldo > 0 else '' }}" style="width:90px;border:1px solid #E5E0D5;border-radius:8px;padding:6px 10px;font-size:13px;outline:none"/>
                 </div>
                 <div>
                   <label class="field-label">Método</label>
                   <select name="metodo" style="border:1px solid #E5E0D5;border-radius:8px;padding:6px 8px;font-size:13px;outline:none">
-                    <option value="efectivo">Efectivo</option>
-                    <option value="yape">Yape</option>
-                    <option value="plin">Plin</option>
-                    <option value="transferencia">Transferencia</option>
+                    {% for mt in METODOS %}<option value="{{ mt }}">{{ mt.title() }}</option>{% endfor %}
                   </select>
                 </div>
                 <button type="submit" class="btn-gold" style="font-size:12px;padding:8px 14px">Guardar</button>
@@ -170,8 +178,16 @@
             {% if ins.pagos %}
             <div style="margin-top:6px">
               {% for pa in ins.pagos %}
-              <div style="font-size:11px;color:#5A4E38;padding:2px 0">
-                S/. {{ "%.0f"|format(pa.monto) }} — {{ pa.concepto }} ({{ pa.metodo }})
+              <div style="font-size:11px;color:#5A4E38;padding:2px 0;display:flex;gap:6px;align-items:center;{% if pa.anulado %}opacity:.55{% endif %}">
+                <span {% if pa.anulado %}style="text-decoration:line-through"{% endif %}>S/. {{ "%.2f"|format(pa.monto) }} — {{ pa.concepto }} ({{ pa.metodo }}){% if pa.fecha %} · {{ pa.fecha.strftime("%d/%m") }}{% endif %}</span>
+                {% if pa.anulado %}<span class="badge badge-gray">Anulado</span>
+                {% elif session_user and (session_user.roles|select('in', ['admin','encargado_encuentro','tesorero'])|list) %}
+                <form method="post" action="/encuentro/pagos/{{ pa.id }}/anular" style="display:inline"
+                      onsubmit="const m=prompt('Motivo de la anulación:');if(!m)return false;this.motivo.value=m">
+                  <input type="hidden" name="motivo"/>
+                  <button type="submit" style="font-size:10px;background:none;border:none;color:#991B1B;cursor:pointer;text-decoration:underline">anular</button>
+                </form>
+                {% endif %}
               </div>
               {% endfor %}
             </div>
@@ -196,9 +212,9 @@ function togglePago(id) {
   el.style.display = el.style.display === 'none' ? 'block' : 'none'
 }
 </script>
+{% endblock %}
 {% block extra_js %}
 <script>
 reniecAuto('enc-dni', { preview: 'enc-reniec' })
 </script>
-{% endblock %}
 {% endblock %}

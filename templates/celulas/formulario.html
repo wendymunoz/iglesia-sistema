@@ -193,8 +193,11 @@
   </div>
 
   <script>
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+    }
     let currentStep = 1
-    let liderDNI = '', liderNombre = '', celulaNombre = ''
+    let liderDNI = '', liderNombre = '', celulaNombre = '', celulaId = null, celulasLider = []
     let asistentes = [], asistCount = 0
     const stepLabels = ['Líder', 'Célula', 'Asistentes', 'Confirmar']
 
@@ -241,17 +244,28 @@
       res.style.cssText = 'display:block;margin-top:12px;padding:14px;border-radius:10px;background:#FFFBF0;border:1px solid #E8D5A0'
       res.innerHTML = '<span style="color:#7A5F0A">🔍 Verificando...</span>'
       try {
-        const r = await fetch('/api/personas/dni/' + dni)
+        const r = await fetch('/api/personas/dni/' + encodeURIComponent(dni))
         const data = await r.json()
         if (data.encontrado) {
-          liderDNI = dni; liderNombre = data.nombre; celulaNombre = data.celula || 'Su célula'
+          liderDNI = dni; liderNombre = data.nombre
+          celulasLider = data.celulas_lider || []
+          celulaId = celulasLider.length ? celulasLider[0].id : null
+          celulaNombre = celulasLider.length ? celulasLider[0].nombre : 'Sin célula a su cargo'
           res.style.cssText = 'display:block;margin-top:12px;padding:14px;border-radius:10px;background:#ECFDF5;border:1.5px solid #A7F3D0'
-          res.innerHTML = `<div style="font-weight:700;color:#065F46;font-size:15px">✅ ${liderNombre}</div><div style="font-size:12px;color:#16A34A;margin-top:2px">${celulaNombre}</div>`
+          let extra = `<div style="font-size:12px;color:#16A34A;margin-top:2px">${esc(celulaNombre)}</div>`
+          if (celulasLider.length > 1) {
+            extra = `<label class="field-label" style="margin-top:10px">¿De qué célula es este reporte?</label>
+              <select id="celula-sel" class="input-field" onchange="celulaId=parseInt(this.value);celulaNombre=this.options[this.selectedIndex].text">` +
+              celulasLider.map(c => `<option value="${c.id}">${esc(c.nombre)}</option>`).join('') + `</select>`
+          } else if (!celulasLider.length) {
+            extra = `<div style="font-size:12px;color:#B45309;margin-top:2px">Esta persona no tiene una célula a su cargo. Pide al administrador o a tu líder que la cree en Células.</div>`
+          }
+          res.innerHTML = `<div style="font-weight:700;color:#065F46;font-size:15px">✅ ${esc(liderNombre)}</div>` + extra
           document.getElementById('lider-crear').style.display = 'none'
           document.getElementById('btn-paso2').style.display = 'block'
         } else {
           res.style.cssText = 'display:block;margin-top:12px;padding:14px;border-radius:10px;background:#FEF2F2;border:1.5px solid #FECACA'
-          res.innerHTML = `<span style="color:#991B1B">❌ DNI <strong>${dni}</strong> no encontrado — puedes crearlo abajo.</span>`
+          res.innerHTML = `<span style="color:#991B1B">❌ DNI <strong>${esc(dni)}</strong> no encontrado — puedes crearlo abajo.</span>`
           document.getElementById('btn-paso2').style.display = 'none'
           document.getElementById('lider-crear').style.display = 'block'
           document.getElementById('lider-nombre-nuevo').focus()
@@ -276,7 +290,7 @@
           liderDNI = dni; liderNombre = data.nombre; celulaNombre = '—'
           const res = document.getElementById('lider-result')
           res.style.cssText = 'display:block;margin-top:12px;padding:14px;border-radius:10px;background:#ECFDF5;border:1.5px solid #A7F3D0'
-          res.innerHTML = `<div style="font-weight:700;color:#065F46;font-size:15px">✅ ${liderNombre}</div><div style="font-size:11px;color:#16A34A;margin-top:2px">Creado — pendiente completar datos en Personas</div>`
+          res.innerHTML = `<div style="font-weight:700;color:#065F46;font-size:15px">✅ ${esc(liderNombre)}</div><div style="font-size:11px;color:#16A34A;margin-top:2px">Creado — pendiente completar datos en Personas</div>`
           document.getElementById('lider-crear').style.display = 'none'
           document.getElementById('btn-paso2').style.display = 'block'
         } else { alert(data.error || 'Error al crear') }
@@ -331,11 +345,11 @@
       const nuevos = asistentes.filter(a => a.tipo === 'nuevo').length
       document.getElementById('resumen').innerHTML = `
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:13px">
-          <div><b style="color:#C9A227">Líder:</b> ${liderNombre || '—'}</div>
-          <div><b style="color:#C9A227">Célula:</b> ${celulaNombre || '—'}</div>
-          <div><b style="color:#C9A227">Fecha:</b> ${fecha || '—'}</div>
-          <div><b style="color:#C9A227">Tipo:</b> ${tipo} · ${modalidad}</div>
-          <div><b style="color:#C9A227">Tema:</b> ${tema || '—'}</div>
+          <div><b style="color:#C9A227">Líder:</b> ${esc(liderNombre || '—')}</div>
+          <div><b style="color:#C9A227">Célula:</b> ${esc(celulaNombre || '—')}</div>
+          <div><b style="color:#C9A227">Fecha:</b> ${esc(fecha || '—')}</div>
+          <div><b style="color:#C9A227">Tipo:</b> ${esc(tipo)} · ${esc(modalidad)}</div>
+          <div><b style="color:#C9A227">Tema:</b> ${esc(tema || '—')}</div>
           <div><b style="color:#C9A227">Asistentes:</b> ${asistentes.length} (${nuevos} nuevos)</div>
         </div>`
     }
@@ -347,6 +361,7 @@
       errEl.style.display = 'none'
       const payload = {
         lider_dni: liderDNI,
+        celula_id: celulaId,
         tipo_celula: document.getElementById('tipo_celula').value,
         modalidad: document.getElementById('modalidad').value,
         fecha_reunion: document.getElementById('fecha').value,
@@ -362,6 +377,12 @@
         const r = await fetch('/api/celulas/reporte', {
           method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(payload)
         })
+        if (r.redirected || r.status === 401 || r.status === 403) {
+          errEl.textContent = 'Tu sesión expiró. Vuelve a ingresar y envía el reporte otra vez.'
+          errEl.style.display = 'block'
+          btn.disabled = false; btn.textContent = '✓ Enviar Reporte'
+          return
+        }
         const data = await r.json()
         if (data.ok) {
           currentStep = 5

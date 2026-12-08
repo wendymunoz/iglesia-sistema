@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Egresos{% endblock %}
+{% block content %}
+{% set MESES = ["","Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"] %}
+<div class="page-wrap" style="padding:32px;max-width:960px">
+
+  <div class="page-header" style="margin-bottom:20px">
+    <div>
+      <div class="page-breadcrumb">Finanzas</div>
+      <h1 class="page-title">Egresos — {{ MESES[mes] }} {{ anio }}</h1>
+      <div style="font-size:13px;color:#8B7A5A;margin-top:4px">Todo gasto con su comprobante. Nada se borra: se anula con motivo.</div>
+    </div>
+    <a href="/finanzas/cierre?mes={{ mes }}&anio={{ anio }}" class="btn-outline" style="text-decoration:none">Ver cierre del mes →</a>
+  </div>
+
+  <div class="card" style="padding:16px;margin-bottom:20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+    <form method="get" style="display:flex;gap:8px;align-items:center">
+      <select name="mes" class="input-field" style="width:auto">
+        {% for i in range(1,13) %}<option value="{{ i }}" {% if mes == i %}selected{% endif %}>{{ MESES[i] }}</option>{% endfor %}
+      </select>
+      <select name="anio" class="input-field" style="width:auto">
+        {% for a in range(2023, anio_max + 1) %}<option value="{{ a }}" {% if anio == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn-gold" style="padding:8px 16px">Ver</button>
+    </form>
+    <div style="margin-left:auto;font-size:15px;font-weight:700;color:#B91C1C;font-variant-numeric:tabular-nums">Total: S/. {{ "%.2f"|format(total) }}</div>
+  </div>
+
+  <div class="card" style="padding:22px;margin-bottom:20px">
+    <h3 style="font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:.8px;margin:0 0 14px">Registrar egreso</h3>
+    <form method="post" action="/finanzas/egresos" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:end">
+      <div><label class="field-label">Fecha</label><input type="date" name="fecha" value="{{ today }}" max="{{ today }}" class="input-field"/></div>
+      <div><label class="field-label">Monto (S/.)</label><input type="number" name="monto" step="0.01" min="0.01" max="999999" required class="input-field"/></div>
+      <div><label class="field-label">Categoría</label>
+        <select name="categoria" class="input-field">{% for k, v in CATEGORIAS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+      <div><label class="field-label">N.º comprobante</label><input name="comprobante" maxlength="60" class="input-field" placeholder="Boleta / factura"/></div>
+      <div style="grid-column:1/-1"><label class="field-label">Descripción</label><input name="descripcion" required maxlength="200" class="input-field" placeholder="¿En qué se gastó?"/></div>
+      <button type="submit" class="btn-gold">Registrar</button>
+    </form>
+  </div>
+
+  <div class="card" style="overflow-x:auto">
+    {% if egresos %}
+    <table class="data-table">
+      <thead><tr><th>Fecha</th><th>Categoría</th><th>Descripción</th><th>Comprobante</th><th style="text-align:right">Monto</th><th></th></tr></thead>
+      <tbody>
+      {% for e in egresos %}
+        <tr {% if e.anulado %}style="opacity:.5"{% endif %}>
+          <td style="font-size:12px;color:#8B7A5A;white-space:nowrap">{{ e.fecha.strftime("%d/%m/%Y") }}</td>
+          <td><span class="badge badge-gray">{{ CATEGORIAS.get(e.categoria, e.categoria) }}</span></td>
+          <td style="font-size:13px">{{ e.descripcion }}
+            {% if e.registrado_por %}<div style="font-size:11px;color:#8B7A5A">por {{ e.registrado_por.nombre_completo }}</div>{% endif %}
+            {% if e.anulado %}<div style="font-size:11px;color:#991B1B">Anulado: {{ e.anulado_motivo }}</div>{% endif %}</td>
+          <td style="font-size:12px;font-family:monospace">{{ e.comprobante or "—" }}</td>
+          <td style="text-align:right;font-weight:700;font-variant-numeric:tabular-nums;{% if e.anulado %}text-decoration:line-through{% endif %}">S/. {{ "%.2f"|format(e.monto) }}</td>
+          <td>{% if not e.anulado %}
+            <form method="post" action="/finanzas/egresos/{{ e.id }}/anular"
+                  onsubmit="const m=prompt('Motivo de la anulación:');if(!m)return false;this.motivo.value=m">
+              <input type="hidden" name="motivo"/>
+              <button type="submit" style="background:none;border:1px solid #E5E0D5;border-radius:8px;padding:3px 8px;cursor:pointer;color:#991B1B;font-size:11px">Anular</button>
+            </form>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    {% else %}
+    <div style="padding:48px;text-align:center;color:#B8A888">No hay egresos registrados en {{ MESES[mes] }}.</div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

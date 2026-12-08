@@ -11,13 +11,6 @@
     <a href="/escuela" class="btn-outline" style="text-decoration:none;font-size:13px">← Escuela</a>
   </div>
 
-  {% if request.query_params.get("ok") %}
-  <div class="alert-gold" style="margin-bottom:16px"><span>✅</span><span style="font-size:13px;color:#7A5F0A">{{ request.query_params.get("ok") }}</span></div>
-  {% endif %}
-  {% if request.query_params.get("error") %}
-  <div class="alert-red" style="margin-bottom:16px">⚠️ {{ request.query_params.get("error") }}</div>
-  {% endif %}
-
   {% if pendientes %}
   <div class="card">
     <div style="padding:14px 20px;border-bottom:1px solid #F0EBE0;display:flex;align-items:center;gap:10px">

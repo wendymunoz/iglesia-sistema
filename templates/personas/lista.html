@@ -69,8 +69,8 @@
             </div>
           </td>
           <td>
-            {% if p.proceso_espiritual %}
-            <span class="badge badge-blue">{{ p.proceso_espiritual.etapa }}</span>
+            {% if p.proceso %}
+            <span class="badge badge-blue">{{ ETAPAS_DISPLAY.get(p.proceso.etapa, p.proceso.etapa) }}</span>
             {% endif %}
           </td>
           <td>

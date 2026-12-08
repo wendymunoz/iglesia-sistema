@@ -92,10 +92,25 @@
     .alert-gold { background: var(--gold-bg); border: 1px solid var(--gold-border); border-radius: 10px; padding: 12px 16px; display: flex; align-items: flex-start; gap: 10px; }
     .alert-red { background: #FEF2F2; border: 1px solid #FECACA; border-radius: 10px; padding: 12px 16px; color: #991B1B; font-size: 13px; }
 
+    .page-wrap { padding: 32px 32px 48px; }
+    .menu-toggle { display: none; }
+    .sidebar-backdrop { display: none; }
+    a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+
     @media (max-width: 768px) {
-      .sidebar { width: 200px; }
+      .sidebar { position: fixed; top: 0; left: 0; bottom: 0; z-index: 50; width: 260px; transform: translateX(-100%); transition: transform 0.2s; overflow-y: auto; }
+      body.menu-abierto .sidebar { transform: translateX(0); }
+      body.menu-abierto .sidebar-backdrop { display: block; position: fixed; inset: 0; background: rgba(0,0,0,0.4); z-index: 40; }
+      .menu-toggle { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 30; background: var(--sidebar-bg); color: #F5D97F; padding: 12px 16px; font-weight: 700; font-size: 15px; border: none; width: 100%; cursor: pointer; }
+      .page-wrap, main > div[style*="padding:32px"], main > div[style*="padding:28px"] { padding: 16px !important; }
+      .page-header { flex-wrap: wrap; gap: 12px; }
+      .data-table { display: block; overflow-x: auto; white-space: nowrap; }
+      main div[style*="grid-template-columns:1fr 1fr"], main div[style*="grid-template-columns:repeat(3,1fr)"], main div[style*="grid-template-columns:repeat(4,1fr)"], main div[style*="grid-template-columns:1fr 1fr 1fr"] { grid-template-columns: 1fr !important; }
     }
-  </style>
+    @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+    .flash-wrap { padding: 20px 32px 0; display:flex; flex-direction:column; gap:8px; }
+  @media (max-width: 768px) { .flash-wrap { padding: 14px 14px 0; } }
+</style>
 </head>
 <body class="flex min-h-screen">
 
@@ -114,7 +129,10 @@
     <nav style="flex:1;overflow-y:auto;padding:8px 0">
 
       <a href="/dashboard" class="nav-link">
-        <span class="icon">📊</span> Dashboard
+        <span class="icon">🏠</span> Inicio
+      </a>
+      <a href="/mi-perfil" class="nav-link">
+        <span class="icon">🙋</span> Mi perfil
       </a>
 
       {% if "admin" in session_user.roles %}
@@ -128,6 +146,21 @@
       <a href="/g12" class="nav-link">
         <span class="icon">🌳</span> Red G12
       </a>
+      <a href="/admin/auditoria" class="nav-link">
+        <span class="icon">🧾</span> Registro de cambios
+      </a>
+      {% endif %}
+
+      {% if "admin" in session_user.roles or "lider_g1" in session_user.roles or "lider_g2" in session_user.roles or "encargado_pre_post" in session_user.roles %}
+      <div class="sidebar-section">Pastoral</div>
+      <a href="/consolidacion" class="nav-link">
+        <span class="icon">🤝</span> Consolidación
+      </a>
+      {% if "encargado_pre_post" not in session_user.roles or "admin" in session_user.roles or "lider_g1" in session_user.roles or "lider_g2" in session_user.roles %}
+      <a href="/reportes/semanal" class="nav-link">
+        <span class="icon">📈</span> Reporte semanal
+      </a>
+      {% endif %}
       {% endif %}
 
       <div class="sidebar-section">Escuela</div>
@@ -145,7 +178,7 @@
       {% endif %}
       {% endif %}
 
-      {% if "admin" in session_user.roles or "lider_g1" in session_user.roles or "lider_g2" in session_user.roles or "encargado_encuentro" in session_user.roles %}
+      {% if "admin" in session_user.roles or "lider_g1" in session_user.roles or "lider_g2" in session_user.roles or "encargado_encuentro" in session_user.roles or "encargado_pre_post" in session_user.roles %}
       <div class="sidebar-section">Liderazgo</div>
       {% if "admin" in session_user.roles or "lider_g1" in session_user.roles or "lider_g2" in session_user.roles %}
       <a href="/celulas" class="nav-link">
@@ -171,28 +204,36 @@
       <a href="/finanzas/diezmos" class="nav-link">
         <span class="icon">🙏</span> Diezmos
       </a>
+      <a href="/finanzas/egresos" class="nav-link">
+        <span class="icon">🧾</span> Egresos
+      </a>
+      <a href="/finanzas/cierre" class="nav-link">
+        <span class="icon">📒</span> Cierre del mes
+      </a>
       {% endif %}
 
+      <div class="sidebar-section">Iglesia</div>
       <a href="/agenda" class="nav-link">
         <span class="icon">📅</span> Agenda
       </a>
 
-      {% if "admin" in session_user.roles %}
-      <div class="sidebar-section">Exportar</div>
-      <a href="/export/personas" class="nav-link">
-        <span class="icon">📤</span> Personas Excel
-      </a>
-      <a href="/export/celulas" class="nav-link">
-        <span class="icon">📤</span> Células Excel
-      </a>
-      {% if "tesorero" in session_user.roles %}
-      <a href="/export/ofrendas" class="nav-link">
-        <span class="icon">📤</span> Ofrendas Excel
-      </a>
+      {% set r = session_user.roles %}
+      {% if "admin" in r or "tesorero" in r or "lider_g1" in r or "lider_g2" in r or "encargado_encuentro" in r %}
+      <div class="sidebar-section">Exportar a Excel</div>
+      {% if "admin" in r %}
+      <a href="/export/personas" class="nav-link"><span class="icon">📤</span> Personas</a>
+      <a href="/export/escuela" class="nav-link"><span class="icon">📤</span> Escuela</a>
       {% endif %}
-      <a href="/export/escuela" class="nav-link">
-        <span class="icon">📤</span> Escuela Excel
-      </a>
+      {% if "admin" in r or "lider_g1" in r or "lider_g2" in r %}
+      <a href="/export/celulas" class="nav-link"><span class="icon">📤</span> Reportes de célula</a>
+      {% endif %}
+      {% if "admin" in r or "tesorero" in r %}
+      <a href="/export/ofrendas" class="nav-link"><span class="icon">📤</span> Ofrendas</a>
+      <a href="/export/diezmos" class="nav-link"><span class="icon">📤</span> Diezmos</a>
+      {% endif %}
+      {% if "admin" in r or "tesorero" in r or "encargado_encuentro" in r or "lider_g1" in r or "lider_g2" in r %}
+      <a href="/export/encuentro" class="nav-link"><span class="icon">📤</span> Pagos Encuentro</a>
+      {% endif %}
       {% endif %}
 
       <div class="sidebar-section">Mi Cuenta</div>
@@ -211,11 +252,24 @@
     {% endif %}
   </aside>
 
+  <div class="sidebar-backdrop" onclick="document.body.classList.remove('menu-abierto')"></div>
+
   <!-- Main content -->
-  <main style="flex:1;overflow:auto;padding:0">
+  <main style="flex:1;overflow:auto;padding:0;min-width:0">
+    {% if session_user %}
+    <button type="button" class="menu-toggle" aria-label="Abrir menú" onclick="document.body.classList.toggle('menu-abierto')">
+      <span style="font-size:20px">☰</span> Menú
+    </button>
+    {% endif %}
     {% if session_user and session_user.debe_cambiar_pin and request.url.path != '/cambiar-pin' %}
     <div style="background:linear-gradient(135deg,#C9A227,#8B6914);color:#fff;text-align:center;padding:10px;font-size:13px;font-weight:600">
       ⚠️ Por seguridad, <a href="/cambiar-pin" style="color:#FFF8D6;text-decoration:underline">cambia tu PIN inicial</a> antes de continuar.
+    </div>
+    {% endif %}
+    {% if msg or error %}
+    <div class="flash-wrap" role="status" aria-live="polite">
+      {% if msg %}<div class="alert-gold flash"><span>✅</span><span style="font-size:13px;color:#7A5F0A">{{ msg }}</span></div>{% endif %}
+      {% if error %}<div class="alert-red flash">⚠️ {{ error }}</div>{% endif %}
     </div>
     {% endif %}
     {% block content %}{% endblock %}

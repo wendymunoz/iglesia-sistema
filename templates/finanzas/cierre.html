@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Cierre mensual{% endblock %}
+{% block content %}
+{% set MESES = ["","Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"] %}
+<div class="page-wrap" style="padding:32px;max-width:900px">
+
+  <div class="page-header" style="margin-bottom:20px">
+    <div>
+      <div class="page-breadcrumb">Finanzas</div>
+      <h1 class="page-title">Cierre de {{ MESES[c.mes] }} {{ c.anio }}</h1>
+      <div style="font-size:13px;color:#8B7A5A;margin-top:4px">Ingresos válidos de todos los módulos menos egresos. Los registros anulados no suman.</div>
+    </div>
+    <a href="/export/cierre?mes={{ c.mes }}&anio={{ c.anio }}" class="btn-gold" style="text-decoration:none">⬇ Descargar Excel</a>
+  </div>
+
+  <div class="card" style="padding:16px;margin-bottom:20px">
+    <form method="get" style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+      <select name="mes" class="input-field" style="width:auto">
+        {% for i in range(1,13) %}<option value="{{ i }}" {% if c.mes == i %}selected{% endif %}>{{ MESES[i] }}</option>{% endfor %}
+      </select>
+      <select name="anio" class="input-field" style="width:auto">
+        {% for a in range(2023, anio_max + 1) %}<option value="{{ a }}" {% if c.anio == a %}selected{% endif %}>{{ a }}</option>{% endfor %}
+      </select>
+      <button type="submit" class="btn-gold" style="padding:8px 16px">Ver</button>
+    </form>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:20px">
+    {% for label, val, color in [("Saldo inicial", c.saldo_inicial, "#5A4E38"), ("Ingresos", c.total_ingresos, "#16A34A"),
+                                  ("Egresos", c.total_egresos, "#B91C1C"), ("Saldo final", c.saldo_final, "#7A5F0A")] %}
+    <div class="card" style="padding:16px;text-align:center">
+      <div style="font-size:11px;text-transform:uppercase;letter-spacing:.6px;color:#8B7A5A">{{ label }}</div>
+      <div style="font-size:22px;font-weight:800;color:{{ color }};font-variant-numeric:tabular-nums;margin-top:4px">S/. {{ "{:,.2f}".format(val) }}</div>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px">
+    <div class="card" style="padding:20px">
+      <h3 style="font-size:13px;font-weight:700;color:#16A34A;text-transform:uppercase;letter-spacing:.8px;margin:0 0 12px">Ingresos por fuente</h3>
+      <table class="data-table"><tbody>
+        {% for k, nombre in FUENTES.items() %}
+        <tr><td style="font-size:13px">{{ nombre }}</td>
+            <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600">S/. {{ "{:,.2f}".format(c.ingresos.get(k, 0)) }}</td></tr>
+        {% endfor %}
+        <tr><td style="font-weight:800">Total</td><td style="text-align:right;font-weight:800;font-variant-numeric:tabular-nums">S/. {{ "{:,.2f}".format(c.total_ingresos) }}</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card" style="padding:20px">
+      <h3 style="font-size:13px;font-weight:700;color:#B91C1C;text-transform:uppercase;letter-spacing:.8px;margin:0 0 12px">Egresos por categoría</h3>
+      {% if c.egresos %}
+      <table class="data-table"><tbody>
+        {% for k, v in c.egresos.items() %}
+        <tr><td style="font-size:13px">{{ CATEGORIAS.get(k, k) }}</td>
+            <td style="text-align:right;font-variant-numeric:tabular-nums;font-weight:600">S/. {{ "{:,.2f}".format(v) }}</td></tr>
+        {% endfor %}
+        <tr><td style="font-weight:800">Total</td><td style="text-align:right;font-weight:800;font-variant-numeric:tabular-nums">S/. {{ "{:,.2f}".format(c.total_egresos) }}</td></tr>
+      </tbody></table>
+      {% else %}
+      <p style="font-size:13px;color:#8B7A5A">Sin egresos. <a href="/finanzas/egresos?mes={{ c.mes }}&anio={{ c.anio }}" style="color:#C9A227">Registrar</a></p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="card" style="padding:16px;margin-top:16px;font-size:13px;color:#5A4E38">
+    Resultado del mes:
+    <strong style="color:{% if c.resultado >= 0 %}#16A34A{% else %}#B91C1C{% endif %};font-variant-numeric:tabular-nums">S/. {{ "{:,.2f}".format(c.resultado) }}</strong>.
+    El saldo final debería coincidir con el efectivo en caja más las cuentas; si no coincide, revisa los registros del mes.
+  </div>
+</div>
+{% endblock %}

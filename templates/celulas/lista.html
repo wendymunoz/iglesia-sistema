@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}Reportes de Células{% endblock %}
 {% block content %}
-<div style="padding:32px">
+<div class="page-wrap" style="padding:32px">
 
   <div class="page-header">
     <div>
@@ -13,9 +13,59 @@
     </a>
   </div>
 
+  <!-- Gestión de células -->
+  <div class="card" style="padding:20px;margin-bottom:24px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      <h3 style="font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:.8px;margin:0">Células de mi red ({{ celulas|selectattr("activa")|list|length }} activas)</h3>
+      <button type="button" class="btn-outline" style="font-size:12px;padding:6px 12px"
+              onclick="const f=document.getElementById('cel-nueva');f.style.display=f.style.display==='none'?'grid':'none'">+ Nueva célula</button>
+    </div>
+    <form id="cel-nueva" method="post" action="/celulas/nueva" style="display:none;grid-template-columns:70px 1fr 1fr auto;gap:10px;align-items:end;margin-bottom:14px">
+      <div><label class="field-label">Ícono</label><input name="emoji" value="🏠" maxlength="4" class="input-field" style="text-align:center"/></div>
+      <div><label class="field-label">Nombre de la célula</label><input name="nombre_casa" required maxlength="60" class="input-field" placeholder="Ej: Casa de Bendición"/></div>
+      <div><label class="field-label">Líder</label>
+        <select name="lider_id" class="input-field"><option value="0">— Sin líder aún —</option>
+          {% for l in lideres %}<option value="{{ l.id }}">{{ l.nombre_completo }}</option>{% endfor %}</select></div>
+      <button type="submit" class="btn-gold">Crear</button>
+    </form>
+    {% if celulas %}
+    <div style="overflow-x:auto">
+    <table class="data-table">
+      <thead><tr><th>Célula</th><th>Líder</th><th>Estado</th><th></th></tr></thead>
+      <tbody>
+      {% for c in celulas %}
+      <tr {% if not c.activa %}style="opacity:.55"{% endif %}>
+        <td style="font-weight:600">{{ c.emoji }} {{ c.nombre_casa }}</td>
+        <td style="font-size:13px">{{ c.lider.nombre_completo if c.lider else "—" }}</td>
+        <td><span class="badge {% if c.activa %}badge-green{% else %}badge-gray{% endif %}">{{ "Activa" if c.activa else "Inactiva" }}</span></td>
+        <td style="white-space:nowrap">
+          <details style="display:inline-block">
+            <summary style="cursor:pointer;font-size:12px;color:#C9A227;font-weight:600">Editar</summary>
+            <form method="post" action="/celulas/{{ c.id }}/editar" style="display:grid;gap:6px;margin-top:6px;min-width:240px">
+              <input name="emoji" value="{{ c.emoji }}" maxlength="4" class="input-field"/>
+              <input name="nombre_casa" value="{{ c.nombre_casa }}" required maxlength="60" class="input-field"/>
+              <select name="lider_id" class="input-field"><option value="0">— Sin líder —</option>
+                {% for l in lideres %}<option value="{{ l.id }}" {% if c.lider_id == l.id %}selected{% endif %}>{{ l.nombre_completo }}</option>{% endfor %}</select>
+              <button type="submit" class="btn-gold" style="font-size:12px;padding:6px 10px">Guardar</button>
+            </form>
+          </details>
+          <form method="post" action="/celulas/{{ c.id }}/toggle" style="display:inline;margin-left:8px">
+            <button type="submit" style="background:none;border:none;font-size:12px;color:#8B7A5A;cursor:pointer;text-decoration:underline">{{ "Desactivar" if c.activa else "Activar" }}</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% else %}
+    <p style="font-size:13px;color:#8B7A5A;margin:0">Aún no hay células en tu red. Crea la primera con el botón de arriba.</p>
+    {% endif %}
+  </div>
+
   <!-- Summary stats -->
   {% if reportes %}
-  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:24px">
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:14px;margin-bottom:24px">
     {% set total_asistentes = reportes|sum(attribute='total_asistentes') %}
     {% set total_nuevos = reportes|sum(attribute='total_nuevos') %}
     {% set total_ofrenda = reportes|selectattr('ofrenda')|sum(attribute='ofrenda') %}
@@ -35,7 +85,7 @@
   {% endif %}
 
   <!-- Reports table -->
-  <div class="card">
+  <div class="card" style="overflow-x:auto">
     {% if reportes %}
     <table class="data-table">
       <thead>

@@ -3,7 +3,7 @@ from sqlalchemy import (
     DateTime, ForeignKey, Text, Date, UniqueConstraint,
 )
 from sqlalchemy.orm import declarative_base, sessionmaker, relationship
-from datetime import datetime
+from datetime import datetime, date, timedelta, timezone
 import os
 from dotenv import load_dotenv
 
@@ -44,6 +44,7 @@ ETAPAS = [
     "visitante", "grupo_encuentro", "pre_encuentro",
     "encuentro_dios", "post_encuentro",
     "nivel_1", "nivel_2", "nivel_3", "nivel_4", "nivel_5", "nivel_6",
+    "graduado", "lider_celula",
 ]
 
 ETAPAS_DISPLAY = {
@@ -55,7 +56,23 @@ ETAPAS_DISPLAY = {
     "nivel_1": "Escuela N1", "nivel_2": "Escuela N2",
     "nivel_3": "Escuela N3", "nivel_4": "Escuela N4",
     "nivel_5": "Escuela N5", "nivel_6": "Escuela N6",
+    "graduado":         "Graduado de la Escuela",
+    "lider_celula":     "Líder de célula",
 }
+
+ESTADOS_MATRICULA = ["activo", "por_graduarse", "graduado", "retirado"]
+ESTADOS_ENCUENTRO = ["activo", "en_proceso", "completado", "cerrado"]
+
+# Perú no usa horario de verano: UTC-5 fijo (evita depender de tzdata en Windows).
+TZ_LIMA = timezone(timedelta(hours=-5))
+
+
+def ahora_lima() -> datetime:
+    return datetime.now(TZ_LIMA).replace(tzinfo=None)
+
+
+def hoy_lima() -> date:
+    return ahora_lima().date()
 
 CONCEPTOS_NIVEL = [
     {"mes": 1, "concepto": "Matrícula",   "monto": 20.0},
@@ -81,7 +98,10 @@ class Persona(Base):
     fecha_registro = Column(DateTime, default=datetime.utcnow)
     activo         = Column(Boolean, default=True)
     celula_id      = Column(Integer, ForeignKey("celulas.id"), nullable=True)
+    direccion      = Column(String(200), default="")
+    consolidador_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
 
+    consolidador  = relationship("Persona", remote_side=[id], foreign_keys=[consolidador_id])
     roles         = relationship("PersonaRol", back_populates="persona", cascade="all, delete-orphan")
     usuario       = relationship("Usuario", back_populates="persona", uselist=False, cascade="all, delete-orphan")
     matriculas    = relationship("Matricula", back_populates="persona")
@@ -136,6 +156,46 @@ class ProcesoEspiritual(Base):
     persona            = relationship("Persona", back_populates="proceso")
 
 
+class EtapaHistorial(Base):
+    __tablename__ = "etapas_historial"
+    id                = Column(Integer, primary_key=True)
+    persona_id        = Column(Integer, ForeignKey("personas.id"), nullable=False, index=True)
+    etapa_anterior    = Column(String(30), default="")
+    etapa             = Column(String(30), nullable=False)
+    motivo            = Column(String(200), default="")
+    registrado_por_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    fecha             = Column(DateTime, default=ahora_lima)
+    persona           = relationship("Persona", foreign_keys=[persona_id])
+    registrador       = relationship("Persona", foreign_keys=[registrado_por_id])
+
+
+class Seguimiento(Base):
+    """Contactos de consolidación: llamadas, visitas, mensajes."""
+    __tablename__ = "seguimientos"
+    id                = Column(Integer, primary_key=True)
+    persona_id        = Column(Integer, ForeignKey("personas.id"), nullable=False, index=True)
+    consolidador_id   = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    fecha             = Column(Date, nullable=False)
+    tipo              = Column(String(20), default="llamada")  # llamada|visita|mensaje|oracion
+    resultado         = Column(String(30), default="contactado")  # contactado|no_contesta|visitado|asistira|no_interesado
+    notas             = Column(Text, default="")
+    creado_en         = Column(DateTime, default=ahora_lima)
+    persona           = relationship("Persona", foreign_keys=[persona_id])
+    consolidador      = relationship("Persona", foreign_keys=[consolidador_id])
+
+
+class AuditLog(Base):
+    __tablename__ = "audit_log"
+    id         = Column(Integer, primary_key=True)
+    fecha      = Column(DateTime, default=ahora_lima, index=True)
+    persona_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    accion     = Column(String(40), nullable=False)
+    entidad    = Column(String(40), default="")
+    entidad_id = Column(Integer, nullable=True)
+    detalle    = Column(Text, default="")
+    persona    = relationship("Persona")
+
+
 # ─── LIDERAZGO G12 ───────────────────────────────────────────────────────────
 class LiderG12(Base):
     __tablename__ = "lideres_g12"
@@ -187,6 +247,7 @@ class AsistenteCelula(Base):
     id         = Column(Integer, primary_key=True)
     reporte_id = Column(Integer, ForeignKey("reportes_celula.id"))
     nombre     = Column(String(150), nullable=False)
+    persona_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
     distrito   = Column(String(80), default="")
     es_nuevo   = Column(Boolean, default=False)
     edad       = Column(Integer, nullable=True)
@@ -205,6 +266,8 @@ class GrupoEncuentro(Base):
     fecha_encuentro = Column(Date, nullable=True)
     estado          = Column(String(20), default="activo")  # activo|en_proceso|completado|cerrado
     notas           = Column(Text, default="")
+    costo           = Column(Float, default=0.0)
+    encargado       = relationship("Persona", foreign_keys=[encargado_id])
     inscripciones   = relationship("InscripcionEncuentro", back_populates="grupo", cascade="all, delete-orphan")
 
 
@@ -230,7 +293,11 @@ class PagoEncuentro(Base):
     fecha             = Column(DateTime, default=datetime.utcnow)
     metodo            = Column(String(20), default="efectivo")
     registrado_por_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    anulado           = Column(Boolean, default=False)
+    anulado_por_id    = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    anulado_motivo    = Column(String(200), default="")
     inscripcion       = relationship("InscripcionEncuentro", back_populates="pagos")
+    registrado_por    = relationship("Persona", foreign_keys=[registrado_por_id])
 
 
 # ─── ESCUELA DE LIDERAZGO ─────────────────────────────────────────────────────
@@ -286,9 +353,16 @@ class Abono(Base):
     matricula_id = Column(Integer, ForeignKey("matriculas.id"))
     monto       = Column(Float, nullable=False)
     metodo      = Column(String(20), default="efectivo")
-    fecha       = Column(DateTime, default=datetime.utcnow)
+    fecha       = Column(DateTime, default=ahora_lima)
     notas       = Column(String(200), default="")
+    registrado_por_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    anulado     = Column(Boolean, default=False)
+    anulado_por_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    anulado_motivo = Column(String(200), default="")
+    anulado_en  = Column(DateTime, nullable=True)
     matricula   = relationship("Matricula", back_populates="abonos")
+    registrado_por = relationship("Persona", foreign_keys=[registrado_por_id])
+    anulado_por = relationship("Persona", foreign_keys=[anulado_por_id])
 
 
 class HistorialSalon(Base):
@@ -374,6 +448,9 @@ class Diezmo(Base):
     notas            = Column(Text, default="")
     registrado_por_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
     creado_en        = Column(DateTime, default=datetime.utcnow)
+    anulado          = Column(Boolean, default=False)
+    anulado_por_id   = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    anulado_motivo   = Column(String(200), default="")
     persona          = relationship("Persona", foreign_keys=[persona_id])
     registrador      = relationship("Persona", foreign_keys=[registrado_por_id])
 
@@ -398,8 +475,35 @@ class Ofrenda(Base):
     concepto          = Column(String(40), default="ofrenda")  # ofrenda|diezmo|siembra_mision
     registrado_por_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
     hora              = Column(String(10), default="")
+    anulado           = Column(Boolean, default=False)
+    anulado_por_id    = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    anulado_motivo    = Column(String(200), default="")
     culto             = relationship("Culto", back_populates="ofrendas")
     registrado_por    = relationship("Persona", foreign_keys=[registrado_por_id])
+
+
+class Egreso(Base):
+    __tablename__ = "egresos"
+    id                = Column(Integer, primary_key=True)
+    fecha             = Column(Date, nullable=False)
+    monto             = Column(Float, nullable=False)
+    categoria         = Column(String(40), default="otros")
+    descripcion       = Column(String(200), default="")
+    comprobante       = Column(String(60), default="")
+    registrado_por_id = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    anulado           = Column(Boolean, default=False)
+    anulado_por_id    = Column(Integer, ForeignKey("personas.id"), nullable=True)
+    anulado_motivo    = Column(String(200), default="")
+    created_at        = Column(DateTime, default=ahora_lima)
+    registrado_por    = relationship("Persona", foreign_keys=[registrado_por_id])
+
+
+CATEGORIAS_EGRESO = {
+    "alquiler": "Alquiler / local", "servicios": "Luz, agua, internet",
+    "ayuda_social": "Ayuda social", "misiones": "Misiones",
+    "eventos": "Eventos / Encuentro", "materiales": "Materiales / libros",
+    "mantenimiento": "Mantenimiento", "otros": "Otros",
+}
 
 
 class SiembraCocina(Base):
@@ -530,9 +634,13 @@ class PendienteMatricula(Base):
 
 # ─── HELPERS ──────────────────────────────────────────────────────────────────
 def saldo_matricula(m: Matricula) -> dict:
-    deuda    = sum(c.monto for c in m.conceptos)
-    abonado  = sum(a.monto for a in m.abonos)
-    return {"deuda": deuda, "abonado": abonado, "pendiente": max(deuda - abonado, 0)}
+    deuda    = round(sum(c.monto or 0 for c in m.conceptos), 2)
+    abonado  = round(sum(a.monto or 0 for a in m.abonos if not a.anulado), 2)
+    return {
+        "deuda": deuda, "abonado": abonado,
+        "pendiente": max(round(deuda - abonado, 2), 0),
+        "a_favor": max(round(abonado - deuda, 2), 0),
+    }
 
 
 def nota_devocional(trajo: bool, completo: bool) -> float:
@@ -548,6 +656,41 @@ def calcular_nota_final(n: Nota) -> float | None:
               n.control_libro, n.examenes_mensuales, n.exposicion, n.trabajo_final]
     vals = [v for v in campos if v is not None]
     return round(sum(vals) / len(vals), 2) if vals else None
+
+
+def _promedio(vals):
+    vals = [v for v in vals if v is not None]
+    return round(sum(vals) / len(vals), 2) if vals else None
+
+
+def componentes_nota(m: Matricula) -> dict:
+    """Promedio de cada componente a partir del registro semanal/mensual."""
+    ns = m.notas_semana
+    em = m.examenes_mes
+    nota_legacy = m.nota
+    return {
+        "asistencia":         _promedio([n.asistencia for n in ns]),
+        "uniforme":           _promedio([n.uniforme for n in ns]),
+        "devocional":         _promedio([nota_devocional(r.trajo, r.completo) for r in m.devocionales]),
+        "examen_oral":        _promedio([n.eva_oral for n in ns]),
+        "control_libro":      _promedio([n.control_libro for n in ns]),
+        "examenes_mensuales": _promedio([e.nota for e in em]),
+        "exposicion":         _promedio([e.exposicion for e in em]),
+        "trabajo_final":      nota_legacy.trabajo_final if nota_legacy else None,
+    }
+
+
+def calcular_nota_oficial(m: Matricula) -> float | None:
+    """Nota final única de la matrícula (escala 0-20).
+
+    Si hay registros semanales/mensuales se usan esos; si no, se respeta la
+    nota cargada en el formato anterior para no perder historiales antiguos.
+    """
+    comp = componentes_nota(m)
+    hay_registro_nuevo = any(v is not None for k, v in comp.items() if k != "trabajo_final")
+    if not hay_registro_nuevo:
+        return m.nota.nota_final if m.nota else None
+    return _promedio(list(comp.values()))
 
 
 def get_db():
@@ -617,19 +760,44 @@ AREAS_SEED = [
 ]
 
 
+MIGRACIONES_PG = [
+    "ALTER TABLE salones ADD COLUMN IF NOT EXISTS turno VARCHAR(20) DEFAULT ''",
+    "ALTER TABLE salones ADD COLUMN IF NOT EXISTS anio INTEGER DEFAULT 0",
+    "ALTER TABLE personas ADD COLUMN IF NOT EXISTS celula_id INTEGER REFERENCES celulas(id)",
+    "ALTER TABLE personas ADD COLUMN IF NOT EXISTS fecha_nacimiento DATE",
+    "ALTER TABLE personas ADD COLUMN IF NOT EXISTS direccion VARCHAR(200) DEFAULT ''",
+    "ALTER TABLE personas ADD COLUMN IF NOT EXISTS consolidador_id INTEGER REFERENCES personas(id)",
+    "ALTER TABLE asistentes_celula ADD COLUMN IF NOT EXISTS persona_id INTEGER REFERENCES personas(id)",
+    "ALTER TABLE grupos_encuentro ADD COLUMN IF NOT EXISTS costo DOUBLE PRECISION DEFAULT 0",
+    "ALTER TABLE abonos ADD COLUMN IF NOT EXISTS registrado_por_id INTEGER REFERENCES personas(id)",
+    "ALTER TABLE abonos ADD COLUMN IF NOT EXISTS anulado BOOLEAN DEFAULT FALSE",
+    "ALTER TABLE abonos ADD COLUMN IF NOT EXISTS anulado_por_id INTEGER REFERENCES personas(id)",
+    "ALTER TABLE abonos ADD COLUMN IF NOT EXISTS anulado_motivo VARCHAR(200) DEFAULT ''",
+    "ALTER TABLE abonos ADD COLUMN IF NOT EXISTS anulado_en TIMESTAMP",
+    "ALTER TABLE diezmos ADD COLUMN IF NOT EXISTS anulado BOOLEAN DEFAULT FALSE",
+    "ALTER TABLE diezmos ADD COLUMN IF NOT EXISTS anulado_por_id INTEGER REFERENCES personas(id)",
+    "ALTER TABLE diezmos ADD COLUMN IF NOT EXISTS anulado_motivo VARCHAR(200) DEFAULT ''",
+    "ALTER TABLE ofrendas ADD COLUMN IF NOT EXISTS anulado BOOLEAN DEFAULT FALSE",
+    "ALTER TABLE ofrendas ADD COLUMN IF NOT EXISTS anulado_por_id INTEGER REFERENCES personas(id)",
+    "ALTER TABLE ofrendas ADD COLUMN IF NOT EXISTS anulado_motivo VARCHAR(200) DEFAULT ''",
+    "ALTER TABLE pagos_encuentro ADD COLUMN IF NOT EXISTS anulado BOOLEAN DEFAULT FALSE",
+    "ALTER TABLE pagos_encuentro ADD COLUMN IF NOT EXISTS anulado_por_id INTEGER REFERENCES personas(id)",
+    "ALTER TABLE pagos_encuentro ADD COLUMN IF NOT EXISTS anulado_motivo VARCHAR(200) DEFAULT ''",
+]
+
+
 def init_db():
     Base.metadata.create_all(bind=engine)
-    # Migraciones — agregar columnas nuevas si no existen
-    try:
+    # Migraciones de columnas nuevas. Cada una en su propia transacción: en
+    # PostgreSQL un error aborta la transacción y frenaría las siguientes.
+    if engine.dialect.name == "postgresql":
         from sqlalchemy import text
-        with engine.connect() as conn:
-            conn.execute(text("ALTER TABLE salones ADD COLUMN IF NOT EXISTS turno VARCHAR(20) DEFAULT ''"))
-            conn.execute(text("ALTER TABLE salones ADD COLUMN IF NOT EXISTS anio INTEGER DEFAULT 0"))
-            conn.execute(text("ALTER TABLE personas ADD COLUMN IF NOT EXISTS celula_id INTEGER REFERENCES celulas(id)"))
-            conn.execute(text("ALTER TABLE personas ADD COLUMN IF NOT EXISTS fecha_nacimiento DATE"))
-            conn.commit()
-    except Exception:
-        pass
+        for sql in MIGRACIONES_PG:
+            try:
+                with engine.begin() as conn:
+                    conn.execute(text(sql))
+            except Exception as e:
+                print(f"[init_db] migración falló: {sql[:60]}… → {e}")
     # Sembrar áreas de servicio si no existen
     db = SessionLocal()
     try:

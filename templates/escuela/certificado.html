@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Certificado — {{ m.persona.nombre_completo }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,700;1,500&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+  <style>
+    @page { size: A4 landscape; margin: 0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #EFEAE0; font-family: "Source Sans 3", system-ui, sans-serif; color: #2A2213; }
+    .toolbar { display: flex; gap: 10px; justify-content: center; padding: 16px; }
+    .toolbar button, .toolbar a { font: 600 14px "Source Sans 3", sans-serif; padding: 10px 18px; border-radius: 10px;
+      border: 1px solid #C9A227; background: #fff; color: #7A5F0A; cursor: pointer; text-decoration: none; }
+    .toolbar button { background: #C9A227; color: #fff; }
+    .hoja { width: 297mm; min-height: 210mm; margin: 0 auto 24px; background: #FFFDF7; position: relative;
+      padding: 22mm 26mm; display: flex; flex-direction: column; align-items: center; text-align: center; }
+    .marco { position: absolute; inset: 9mm; border: 2px solid #C9A227; pointer-events: none; }
+    .marco::after { content: ""; position: absolute; inset: 4mm; border: 1px solid #E3CF8E; }
+    .eyebrow { letter-spacing: .32em; text-transform: uppercase; font-size: 12px; color: #8B7A5A; margin-top: 4mm; }
+    h1 { font-family: "Cormorant Garamond", Georgia, serif; font-weight: 700; font-size: 46px; margin: 6mm 0 2mm; color: #4A3A12; }
+    .otorga { font-size: 15px; color: #5A4E38; margin-top: 8mm; }
+    .nombre { font-family: "Cormorant Garamond", Georgia, serif; font-style: italic; font-size: 44px; color: #2A2213;
+      margin: 4mm 0 2mm; padding: 0 12mm 2mm; border-bottom: 1px solid #C9A227; text-wrap: balance; }
+    .dni { font-size: 12px; color: #8B7A5A; letter-spacing: .08em; }
+    .texto { max-width: 190mm; font-size: 16px; line-height: 1.6; margin-top: 8mm; color: #3A3020; text-wrap: pretty; }
+    .nota { font-variant-numeric: tabular-nums; font-weight: 600; }
+    .firmas { margin-top: auto; display: flex; gap: 40mm; padding-top: 14mm; }
+    .firma { width: 60mm; border-top: 1px solid #5A4E38; padding-top: 2mm; font-size: 12px; color: #5A4E38; }
+    .fecha { font-size: 12px; color: #8B7A5A; margin-top: 6mm; }
+    @media print { body { background: #fff; } .toolbar { display: none; } .hoja { margin: 0; } }
+  </style>
+</head>
+<body>
+  <div class="toolbar">
+    <button onclick="window.print()">Imprimir / guardar PDF</button>
+    <a href="javascript:history.back()">Volver</a>
+  </div>
+  <div class="hoja">
+    <div class="marco"></div>
+    <div class="eyebrow">Escuela de Liderazgo</div>
+    <h1>Certificado de Aprobación</h1>
+    <div class="otorga">Se otorga el presente certificado a</div>
+    <div class="nombre">{{ m.persona.nombre_completo }}</div>
+    <div class="dni">DNI {{ m.persona.dni }}</div>
+    <p class="texto">
+      por haber culminado satisfactoriamente el
+      <strong>Nivel {{ m.salon.nivel if m.salon else "" }}</strong>
+      {% if m.salon and m.salon.nombre %}({{ m.salon.nombre }}){% endif %}
+      de la Escuela de Liderazgo{% if nota is not none %}, con una nota final de
+      <span class="nota">{{ "%.1f"|format(nota) }}</span> sobre 20{% endif %}.
+    </p>
+    <div class="firmas">
+      <div class="firma">Pastor(a) principal</div>
+      <div class="firma">{{ m.salon.maestro.nombre_completo if m.salon and m.salon.maestro else "Maestro(a) del nivel" }}</div>
+    </div>
+    <div class="fecha">Lima, {{ hoy.strftime("%d/%m/%Y") }}</div>
+  </div>
+</body>
+</html>

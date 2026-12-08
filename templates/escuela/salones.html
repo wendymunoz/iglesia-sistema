@@ -43,7 +43,17 @@
           </div>
           <div>
             <label class="field-label">Año</label>
-            <input type="number" name="anio" value="2024" min="2020" max="2040" class="input-field"/>
+            <input type="number" name="anio" value="{{ anio_actual }}" min="2020" max="2040" class="input-field"/>
+          </div>
+          <div style="grid-column:1/-1">
+            <label class="field-label">Maestro a cargo</label>
+            <select name="maestro_id" class="input-field">
+              <option value="">— Sin asignar —</option>
+              {% for mt in maestros %}
+              <option value="{{ mt.id }}">{{ mt.nombre_completo }}</option>
+              {% endfor %}
+            </select>
+            {% if not maestros %}<div style="font-size:11px;color:#8B7A5A;margin-top:4px">Aún no hay personas con el rol Maestro. Asígnalo desde Personas.</div>{% endif %}
           </div>
         </div>
         <div style="margin-top:16px;display:flex;gap:10px">
@@ -68,7 +78,8 @@
           <span class="badge badge-gold">{{ s.anio if s.anio else '' }}</span>
         </div>
         <div style="font-size:15px;font-weight:700;color:#1A160E;margin-bottom:4px">{{ s.nombre }}</div>
-        <div style="font-size:12px;color:#8B7A5A;margin-bottom:12px">{{ s.turno or '' }}{% if s.turno %} · {% endif %}{{ s.matriculas|length }} estudiante(s)</div>
+        <div style="font-size:12px;color:#8B7A5A;margin-bottom:4px">{{ s.turno or '' }}{% if s.turno %} · {% endif %}{{ s.matriculas|length }} estudiante(s)</div>
+        <div style="font-size:12px;color:{% if s.maestro %}#5A4E38{% else %}#DC2626{% endif %};margin-bottom:12px">Maestro: {{ s.maestro.nombre_completo if s.maestro else "sin asignar" }}{% if not s.activo %} · <strong>Cerrado</strong>{% endif %}</div>
         <div style="display:flex;align-items:center;justify-content:space-between;padding-top:12px;border-top:1px solid #F0EBE0">
           {% set activos = s.matriculas|selectattr("estado","equalto","activo")|list %}
           <div style="font-size:12px;color:#8B7A5A">{{ activos|length }} activos</div>
@@ -81,8 +92,13 @@
   {% else %}
   <div class="card" style="padding:60px;text-align:center">
     <div style="font-size:48px;margin-bottom:12px">🎓</div>
+    {% if "admin" in session_user.roles %}
     <div style="font-size:16px;font-weight:600;color:#8B7A5A">No hay salones aún</div>
     <div style="font-size:13px;color:#B8A888;margin-top:4px">Crea el primer salón con el botón de arriba</div>
+    {% else %}
+    <div style="font-size:16px;font-weight:600;color:#8B7A5A">No tienes salones asignados</div>
+    <div style="font-size:13px;color:#B8A888;margin-top:4px">Pide al administrador que te asigne como maestro de un salón.</div>
+    {% endif %}
   </div>
   {% endif %}
 

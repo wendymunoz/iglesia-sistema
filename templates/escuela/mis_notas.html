@@ -102,35 +102,18 @@
     </div>
     {% endif %}
 
-    <!-- ─── Notas legacy (si existen) ─── -->
-    {% if m.nota %}
-    {% set n = m.nota %}
-    {% set tiene_legacy = n.asistencia is not none or n.uniforme is not none or n.examen_oral is not none %}
-    {% if tiene_legacy %}
-    <div style="margin-bottom:16px">
-      <div style="font-size:11px;font-weight:700;color:#8B7A5A;text-transform:uppercase;letter-spacing:1px;margin-bottom:10px">📋 Calificaciones globales</div>
-      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px">
-        {% for campo, label in [("asistencia","Asistencia"),("uniforme","Uniforme"),("devocional","Devocional"),("examen_oral","Ev. Oral"),("control_libro","Ctrl. Libro"),("examenes_mensuales","Exámenes"),("exposicion","Exposición"),("trabajo_final","T. Final")] %}
-        {% set val = n|attr(campo) %}
-        {% if val is not none %}
-        <div style="text-align:center;background:#FAFAF8;border-radius:10px;padding:10px">
-          <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.6px;color:#8B7A5A;margin-bottom:4px">{{ label }}</div>
-          <div style="font-size:18px;font-weight:800;color:{% if val >= 11 %}#16A34A{% else %}#DC2626{% endif %}">{{ "%.0f"|format(val) }}</div>
-        </div>
-        {% endif %}
-        {% endfor %}
-      </div>
-      {% if n.nota_final is not none %}
-      <div style="background:linear-gradient(135deg,#FFFBF0,#FDF3D0);border:1px solid #E8D5A0;border-radius:12px;padding:14px;display:flex;align-items:center;justify-content:space-between;margin-top:12px">
-        <span style="font-size:14px;font-weight:700;color:#7A5F0A">Promedio Final</span>
-        <span style="font-size:26px;font-weight:800;color:{% if n.nota_final >= 11 %}#16A34A{% else %}#DC2626{% endif %}">
-          {{ "%.1f"|format(n.nota_final) }}
-          <span style="font-size:13px;font-weight:500"> / 20 — {% if n.nota_final >= 11 %}APROBADO{% else %}DESAPROBADO{% endif %}</span>
-        </span>
-      </div>
-      {% endif %}
+    {% set nf = nota_fn(m) if nota_fn else none %}
+    {% if nf is not none %}
+    <div style="background:linear-gradient(135deg,#FFFBF0,#FDF3D0);border:1px solid #E8D5A0;border-radius:12px;padding:14px;display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+      <span style="font-size:14px;font-weight:700;color:#7A5F0A">Nota oficial</span>
+      <span style="font-size:26px;font-weight:800;color:{% if nf >= 11 %}#16A34A{% else %}#DC2626{% endif %}">
+        {{ "%.1f"|format(nf) }}
+        <span style="font-size:13px;font-weight:500"> / 20 — {% if nf >= 11 %}APROBADO{% else %}DESAPROBADO{% endif %}</span>
+      </span>
     </div>
     {% endif %}
+    {% if m.estado == "graduado" %}
+    <a href="/escuela/matriculas/{{ m.id }}/certificado" class="btn-outline" style="display:inline-block;margin-bottom:16px;text-decoration:none">🎓 Descargar mi certificado</a>
     {% endif %}
 
     {% if not m.notas_semana and not m.examenes_mes and (not m.nota or (m.nota.asistencia is none and m.nota.uniforme is none)) %}

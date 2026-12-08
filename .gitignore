@@ -10,4 +10,4 @@ Thumbs.db
 dist/
 build/
 .pytest_cache/
-test_*.py
+server.log

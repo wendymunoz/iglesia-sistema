@@ -25,7 +25,7 @@
         {% endfor %}
       </select>
       <select name="anio" class="input-field" style="width:auto">
-        {% for a in range(2023, 2028) %}
+        {% for a in range(2023, anio_max + 1) %}
         <option value="{{ a }}" {% if anio == a %}selected{% endif %}>{{ a }}</option>
         {% endfor %}
       </select>
@@ -55,7 +55,7 @@
           </div>
           <div>
             <label class="field-label">Monto (S/.)</label>
-            <input type="number" name="monto" min="0" step="0.01" class="input-field" placeholder="0.00" required/>
+            <input type="number" name="monto" min="0.01" max="999999" step="0.01" class="input-field" placeholder="0.00" required/>
           </div>
           <div>
             <label class="field-label">Fecha</label>
@@ -89,16 +89,19 @@
       </thead>
       <tbody>
         {% for d in diezmos %}
-        <tr>
+        <tr {% if d.anulado %}style="opacity:.5"{% endif %}>
           <td style="font-family:monospace;font-size:12px;color:#8B7A5A">{{ d.fecha.strftime("%d/%m/%Y") }}</td>
           <td style="font-weight:600;color:#1A160E">{{ d.persona.nombre_completo if d.persona else "—" }}</td>
-          <td style="text-align:right;font-weight:700;color:#16A34A">S/. {{ "%.2f"|format(d.monto) }}</td>
-          <td style="font-size:12px;color:#8B7A5A">{{ d.notas or "—" }}</td>
+          <td style="text-align:right;font-weight:700;color:#16A34A;{% if d.anulado %}text-decoration:line-through{% endif %}">S/. {{ "%.2f"|format(d.monto) }}</td>
+          <td style="font-size:12px;color:#8B7A5A">{{ d.notas or "—" }}{% if d.anulado %} <span class="badge badge-gray">Anulado: {{ d.anulado_motivo }}</span>{% endif %}</td>
           <td>
-            <form method="post" action="/finanzas/diezmos/{{ d.id }}/eliminar"
-                  onsubmit="return confirm('¿Eliminar este registro?')">
-              <button type="submit" style="background:none;border:none;cursor:pointer;color:#DC2626;font-size:13px">🗑</button>
+            {% if not d.anulado %}
+            <form method="post" action="/finanzas/diezmos/{{ d.id }}/anular"
+                  onsubmit="const m=prompt('Motivo de la anulación (queda en el historial):');if(!m)return false;this.motivo.value=m">
+              <input type="hidden" name="motivo"/>
+              <button type="submit" style="background:none;border:1px solid #E5E0D5;border-radius:8px;padding:3px 8px;cursor:pointer;color:#991B1B;font-size:11px">Anular</button>
             </form>
+            {% endif %}
           </td>
         </tr>
         {% endfor %}
@@ -116,7 +119,7 @@
   {% if no_diezmantes %}
   <div class="card" style="padding:24px;margin-top:20px">
     <h3 style="font-size:13px;font-weight:700;color:#DC2626;text-transform:uppercase;letter-spacing:0.8px;margin:0 0 14px">
-      ⚠️ Sin diezmo registrado este período ({{ no_diezmantes|length }})
+      Sin diezmo registrado este período ({{ no_diezmantes|length }}) — dato confidencial, solo para tesorería y pastoral
     </h3>
     <div style="display:flex;flex-wrap:wrap;gap:8px">
       {% for p in no_diezmantes %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block title %}{{ p.nombre_completo }}{% endblock %}
 {% block content %}
-<div style="padding:32px;max-width:760px">
+<div class="page-wrap" style="max-width:760px">
 
   <div class="page-breadcrumb" style="margin-bottom:6px">
     <a href="/personas" style="color:#C9A227;text-decoration:none">Personas</a>
@@ -22,28 +22,22 @@
       </div>
     </div>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
-      <form method="post" action="/personas/{{ p.id }}/toggle">
+      {% if p.telefono %}
+      <a href="https://wa.me/51{{ p.telefono|replace(' ','')|replace('+51','') }}" target="_blank" rel="noopener" class="btn-outline" style="font-size:12px;padding:8px 14px;text-decoration:none">💬 WhatsApp</a>
+      {% endif %}
+      <form method="post" action="/personas/{{ p.id }}/toggle" onsubmit="return confirm('{{ "¿Desactivar a esta persona? Ya no podrá ingresar al sistema." if p.activo else "¿Activar a esta persona?" }}')">
         <button type="submit" class="btn-outline" style="font-size:12px;padding:8px 14px">
           {{ "Desactivar" if p.activo else "Activar" }}
         </button>
       </form>
       {% if p.usuario %}
-      <form method="post" action="/personas/{{ p.id }}/reset-pin">
-        <button type="submit" class="btn-outline" style="font-size:12px;padding:8px 14px">Resetear PIN</button>
+      <form method="post" action="/personas/{{ p.id }}/reset-pin" onsubmit="return confirm('¿Restablecer el PIN a los primeros 4 números del DNI?')">
+        <button type="submit" class="btn-outline" style="font-size:12px;padding:8px 14px">Restablecer PIN</button>
       </form>
       {% endif %}
     </div>
   </div>
 
-  {% if msg %}
-  <div class="alert-gold" style="margin-bottom:16px">
-    <span style="font-size:18px">✅</span>
-    <span style="font-size:13px;color:#7A5F0A">{{ msg }}</span>
-  </div>
-  {% endif %}
-  {% if error %}
-  <div class="alert-red" style="margin-bottom:16px">⚠️ {{ error }}</div>
-  {% endif %}
 
   <!-- Edit form -->
   <div class="card" style="padding:24px;margin-bottom:16px">
@@ -82,6 +76,14 @@
             <option value="{{ t }}" {% if p.talla_polo == t %}selected{% endif %}>{{ t }}</option>
             {% endfor %}
           </select>
+        </div>
+        <div>
+          <label class="field-label">Fecha de nacimiento</label>
+          <input type="date" name="fecha_nacimiento" value="{{ p.fecha_nacimiento.isoformat() if p.fecha_nacimiento else '' }}" class="input-field"/>
+        </div>
+        <div style="grid-column:1/-1">
+          <label class="field-label">Dirección / distrito</label>
+          <input type="text" name="direccion" value="{{ p.direccion or '' }}" maxlength="200" class="input-field"/>
         </div>
       </div>
       <div style="margin-top:16px">
@@ -133,17 +135,88 @@
     </form>
     {% if p.proceso %}
     <div style="margin-top:8px;font-size:12px;color:#8B7A5A">
-      Etapa actual: <strong style="color:#C9A227">{{ p.proceso.etapa.replace("_"," ").title() }}</strong>
+      Etapa actual: <strong style="color:#8B6914">{{ ETAPAS_DISPLAY.get(p.proceso.etapa, p.proceso.etapa) }}</strong>
+      {% if p.proceso.fecha_inicio_etapa %} · desde {{ p.proceso.fecha_inicio_etapa.strftime("%d/%m/%Y") }}{% endif %}
     </div>
     {% endif %}
+    {% if historial_etapas %}
+    <details style="margin-top:12px">
+      <summary style="font-size:12px;color:#8B6914;font-weight:600;cursor:pointer">Historial de etapas ({{ historial_etapas|length }})</summary>
+      <div style="margin-top:8px">
+        {% for h in historial_etapas %}
+        <div style="font-size:12px;color:#5A4E38;padding:6px 0;border-bottom:1px solid #F0EBE0">
+          {{ h.fecha.strftime("%d/%m/%Y") if h.fecha else "" }} ·
+          {{ ETAPAS_DISPLAY.get(h.etapa_anterior, h.etapa_anterior) or "—" }} → <strong>{{ ETAPAS_DISPLAY.get(h.etapa, h.etapa) }}</strong>
+          {% if h.motivo %}<span style="color:#8B7A5A"> ({{ h.motivo }})</span>{% endif %}
+          {% if h.registrador %}<span style="color:#8B7A5A"> · {{ h.registrador.nombre_completo }}</span>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </details>
+    {% endif %}
   </div>
+
+  <!-- Consolidación -->
+  <div class="card" style="padding:24px;margin-bottom:16px">
+    <h3 style="font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:0.8px;margin:0 0 16px">🤝 Consolidación</h3>
+    <form method="post" action="/personas/{{ p.id }}/consolidador" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap;margin-bottom:14px">
+      <div style="flex:1;min-width:200px">
+        <label class="field-label">Consolidador responsable</label>
+        <select name="consolidador_id" class="input-field">
+          <option value="">— Sin asignar —</option>
+          {% for c in consolidadores %}
+          <option value="{{ c.id }}" {% if p.consolidador_id == c.id %}selected{% endif %}>{{ c.nombre_completo }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn-gold">Asignar</button>
+    </form>
+    <form method="post" action="/consolidacion/{{ p.id }}/seguimiento" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;align-items:end;margin-bottom:12px">
+      <input type="hidden" name="volver" value="/personas/{{ p.id }}"/>
+      <div><label class="field-label">Fecha</label><input type="date" name="fecha" value="{{ hoy }}" class="input-field"/></div>
+      <div><label class="field-label">Tipo</label>
+        <select name="tipo" class="input-field"><option value="llamada">Llamada</option><option value="visita">Visita</option><option value="mensaje">Mensaje</option><option value="oracion">Oración</option></select></div>
+      <div><label class="field-label">Resultado</label>
+        <select name="resultado" class="input-field"><option value="contactado">Contactado</option><option value="no_contesta">No contesta</option><option value="visitado">Visitado</option><option value="asistira">Asistirá</option><option value="no_interesado">No interesado</option></select></div>
+      <div style="grid-column:1/-1"><label class="field-label">Notas</label><input type="text" name="notas" maxlength="500" class="input-field" placeholder="Pedido de oración, situación, próximos pasos…"/></div>
+      <button type="submit" class="btn-outline">+ Registrar contacto</button>
+    </form>
+    {% for s in seguimientos %}
+    <div style="font-size:12px;color:#5A4E38;padding:6px 0;border-bottom:1px solid #F0EBE0">
+      {{ s.fecha.strftime("%d/%m/%Y") }} · <strong>{{ s.tipo|capitalize }}</strong> · {{ s.resultado.replace("_"," ") }}
+      {% if s.consolidador %}<span style="color:#8B7A5A"> · {{ s.consolidador.nombre_completo }}</span>{% endif %}
+      {% if s.notas %}<div style="color:#8B7A5A">{{ s.notas }}</div>{% endif %}
+    </div>
+    {% else %}
+    <div style="font-size:12px;color:#B8A888">Aún no hay contactos registrados.</div>
+    {% endfor %}
+  </div>
+
+  <!-- Red G12 -->
+  {% if g12 %}
+  <div class="card" style="padding:24px;margin-bottom:16px">
+    <h3 style="font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:0.8px;margin:0 0 16px">🌳 Red G12 — Generación {{ g12.generacion }}</h3>
+    <form method="post" action="/personas/{{ p.id }}/g12" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap">
+      <div style="flex:1;min-width:200px">
+        <label class="field-label">Supervisor (su líder de 12)</label>
+        <select name="supervisor_id" class="input-field">
+          <option value="">— Ninguno (raíz de la red) —</option>
+          {% for l in lideres_g12 %}
+          <option value="{{ l.id }}" {% if g12.supervisor_id == l.id %}selected{% endif %}>{{ l.nombre_completo }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <button type="submit" class="btn-gold">Guardar</button>
+    </form>
+  </div>
+  {% endif %}
 
   <!-- Roles -->
   <div class="card" style="padding:24px;margin-bottom:16px">
     <h3 style="font-size:13px;font-weight:700;color:#C9A227;text-transform:uppercase;letter-spacing:0.8px;margin:0 0 16px">Roles</h3>
     <form method="post" action="/personas/{{ p.id }}/roles">
       {% set roles_activos = p.roles|selectattr("activo")|map(attribute="rol")|list %}
-      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:16px">
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-bottom:16px">
         {% for k, v in ROLES.items() %}
         <label style="display:flex;align-items:center;gap:10px;padding:12px;border:1.5px solid {% if k in roles_activos %}#C9A227{% else %}#E5E0D5{% endif %};border-radius:10px;cursor:pointer;background:{% if k in roles_activos %}#FFFBF0{% else %}#fff{% endif %}">
           <input type="checkbox" name="roles" value="{{ k }}" {% if k in roles_activos %}checked{% endif %} style="accent-color:#C9A227;width:16px;height:16px"/>
@@ -163,7 +236,7 @@
     <a href="/escuela/matriculas/{{ m.id }}" style="display:flex;align-items:center;justify-content:space-between;padding:12px;border:1.5px solid #E5E0D5;border-radius:10px;margin-bottom:8px;text-decoration:none;transition:border-color 0.15s" onmouseover="this.style.borderColor='#C9A227'" onmouseout="this.style.borderColor='#E5E0D5'">
       <div>
         <div style="font-size:13px;font-weight:600;color:#1A160E">{{ m.salon.nombre }}</div>
-        <div style="font-size:11px;color:#8B7A5A">Estado: {{ m.estado }}</div>
+        <div style="font-size:11px;color:#8B7A5A">Estado: {{ m.estado.replace("_"," ") }}</div>
       </div>
       <div>
         {% if saldo_fn %}

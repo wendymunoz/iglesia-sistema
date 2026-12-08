@@ -70,11 +70,11 @@
         <span class="count-badge" id="count">{{ reunion.asistencias|length }}</span>
       </div>
       <div id="lista">
-        {% for a in reunion.asistencias|sort(attribute='hora') %}
+        {% for a in reunion.asistencias|sort(attribute='hora_entrada', reverse=true) %}
         <div class="attendee-item" id="ai-{{ a.persona_id }}">
           <div>
             <div style="font-size:14px;font-weight:600;color:#1A160E">{{ a.persona.nombre_completo }}</div>
-            <div style="font-size:11px;color:#8B7A5A">{{ a.hora.strftime("%H:%M") if a.hora else "" }}</div>
+            <div style="font-size:11px;color:#8B7A5A">{{ a.hora_entrada or "" }}</div>
           </div>
           <span style="font-size:18px">✅</span>
         </div>
@@ -89,6 +89,9 @@
   </div>
 
   <script>
+    function esc(s) {
+      return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+    }
     const input = document.getElementById('dni-input')
     const msgEl = document.getElementById('msg')
     const lista = document.getElementById('lista')
@@ -142,7 +145,7 @@
         text = data.error || 'DNI no encontrado en el sistema'
       }
       msgEl.className = `msg ${cls}`
-      msgEl.innerHTML = `<span style="font-size:22px">${icon}</span><span>${text}</span>`
+      msgEl.innerHTML = `<span style="font-size:22px">${icon}</span><span>${esc(text)}</span>`
       msgEl.style.display = 'flex'
       setTimeout(() => { msgEl.style.display = 'none' }, 4000)
     }
@@ -156,11 +159,11 @@
       window.scrollTo(0, 0)
       // Auto-fill nombre desde RENIEC
       try {
-        const r = await fetch('/api/reniec/' + dni)
+        const r = await fetch('/api/reniec/' + encodeURIComponent(dni))
         const data = await r.json()
         if (data.ok) {
           document.getElementById('crear-nombre').value = data.nombre_completo
-          document.getElementById('crear-reniec').innerHTML = '✓ <strong>' + data.nombre_completo + '</strong> (RENIEC)'
+          document.getElementById('crear-reniec').textContent = '✓ ' + data.nombre_completo + ' (RENIEC)'
           document.getElementById('crear-reniec').style.color = '#16A34A'
         } else {
           document.getElementById('crear-reniec').textContent = 'No encontrado en RENIEC — ingresa el nombre manualmente'
@@ -223,8 +226,8 @@
       div.className = 'attendee-item'
       div.innerHTML = `
         <div>
-          <div style="font-size:14px;font-weight:600;color:#1A160E">${data.nombre}</div>
-          <div style="font-size:11px;color:#8B7A5A">${data.hora}</div>
+          <div style="font-size:14px;font-weight:600;color:#1A160E">${esc(data.nombre)}</div>
+          <div style="font-size:11px;color:#8B7A5A">${esc(data.hora)}</div>
         </div>
         <span style="font-size:18px">✅</span>`
       lista.insertBefore(div, lista.firstChild)
