@@ -38,11 +38,6 @@ from auth import (
 load_dotenv()
 
 app = FastAPI(title="Sistema Iglesia")
-app.add_middleware(
-    SessionMiddleware,
-    secret_key=os.getenv("SECRET_KEY", "cambiar-en-produccion"),
-    max_age=86400,
-)
 
 if os.path.isdir("static"):
     app.mount("/static", StaticFiles(directory="static"), name="static")
@@ -110,6 +105,15 @@ async def force_pin_change(request, call_next):
         if u and u.get("debe_cambiar_pin"):
             return RedirectResponse(url="/cambiar-pin", status_code=303)
     return await call_next(request)
+
+
+# Registrado al final: Starlette ejecuta primero el último middleware añadido,
+# y los middlewares de arriba necesitan request.session ya disponible.
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=os.getenv("SECRET_KEY", "cambiar-en-produccion"),
+    max_age=86400,
+)
 
 
 
